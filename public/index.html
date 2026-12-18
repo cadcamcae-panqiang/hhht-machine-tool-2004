@@ -5,14 +5,20 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>呼和浩特机床附件厂 · 记忆微缩 3D 社区</title>
   <meta name="description" content="呼和浩特机床附件厂老厂大院记忆微缩 3D 社区：红砖平房小院、子弟小学、大礼堂《少林寺》、怀旧复音口琴与老街坊记忆留言板。" />
-  <link rel="stylesheet" href="./src/style.css?v=20261218w2" />
+  <link rel="stylesheet" href="./style.913d1966.css" />
   <script>
-    window.addEventListener('error', function (ev) {
+    function showBootError(msg) {
       var mask = document.getElementById('loadingMask');
-      if (mask && mask.style.display !== 'none' && ev && ev.message) {
-        mask.innerHTML = '<div style="color:#a43b2a;padding:16px;text-align:center;line-height:1.6;">页面加载遇到兼容性问题：' +
-          ev.message + '<br><span style="font-size:12px;color:#6b746a;">请尝试刷新，或点击右上角菜单用手机浏览器打开</span></div>';
+      if (mask && mask.style.display !== 'none' && msg) {
+        mask.innerHTML = '<div style="color:#a43b2a;padding:18px;text-align:center;line-height:1.6;max-width:340px;">页面加载遇到问题：' +
+          String(msg) + '<br><span style="font-size:12px;color:#6b746a;">请点击右上角刷新重试</span></div>';
       }
+    }
+    window.addEventListener('error', function (ev) {
+      if (ev && ev.message) showBootError(ev.message);
+    });
+    window.addEventListener('unhandledrejection', function (ev) {
+      if (ev && ev.reason) showBootError(ev.reason.message || ev.reason);
     });
   </script>
 </head>
@@ -406,6 +412,6 @@
     </section>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261218w2"></script>
+  <script defer src="./app.b72c9752.js"></script>
 </body>
 </html>

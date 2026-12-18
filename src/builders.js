@@ -1,5 +1,5 @@
-import * as THREE from '../vendor/three.module.js?v=20261218w2';
-import { getFacadeTextures, getExactPrimarySchoolTextures, getAuditoriumTextures, getRedBrickTowerTexture, getOldShopTextures, getGuardHouseTextures, createSignTexture, createBillboardTexture, createShaolinPosterTexture, createTicketWindowTexture, createVerticalPlaqueTexture } from './textures.js?v=20261218w2';
+import * as THREE from '../vendor/three.module.js';
+import { getFacadeTextures, getExactPrimarySchoolTextures, getAuditoriumTextures, getRedBrickTowerTexture, getOldShopTextures, getGuardHouseTextures, createSignTexture, createBillboardTexture, createShaolinPosterTexture, createTicketWindowTexture, createVerticalPlaqueTexture } from './textures.js';
 
 const outlineMat = new THREE.LineBasicMaterial({
   color: 0x36302a,

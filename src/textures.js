@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.js?v=20261218w2';
+import * as THREE from '../vendor/three.module.js';
 
 const facadeCache = new Map();
 const signCache = new Map();

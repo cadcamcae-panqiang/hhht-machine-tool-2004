@@ -1,5 +1,5 @@
-import * as THREE from '../vendor/three.module.js?v=20261218w2';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=20261218w2';
+import * as THREE from '../vendor/three.module.js';
+import { OrbitControls } from '../vendor/OrbitControls.js';
 import {
   buildBuilding,
   buildProp,
@@ -17,17 +17,17 @@ import {
   buildRoamerPerson,
   uvToWorld,
   worldToUV
-} from './builders.js?v=20261218w2';
+} from './builders.js';
 import {
   createPlaygroundTexture,
   createBasketballCourtTexture,
   createCoalYardTexture,
   getRedBrickFenceTexture,
   generateVintagePlaceholderPhoto
-} from './textures.js?v=20261218w2';
-import { createEditorController } from './editor.js?v=20261218w2';
-import { createGuestbookController } from './guestbook.js?v=20261218w2';
-import { createNostalgiaAudioController } from './audio.js?v=20261218w2';
+} from './textures.js';
+import { createEditorController } from './editor.js';
+import { createGuestbookController } from './guestbook.js';
+import { createNostalgiaAudioController } from './audio.js';
 
 const STORAGE_KEY = 'hhht_machine_tool_2004_v28';
 
