@@ -1,0 +1,7 @@
+# 本地依赖、发件箱 SMTP 密钥与留言板本地隐私数据（严禁提交至代码仓库）
+node_modules/
+smtp.local.json
+data/guestbook.json
+*.log
+.DS_Store
+Thumbs.db

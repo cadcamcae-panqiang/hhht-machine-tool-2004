@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>呼和浩特机床附件厂 · 记忆微缩 3D 社区</title>
+  <link rel="stylesheet" href="./src/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loadingMask">
+    <div>正在搭建呼和浩特机床附件厂记忆大院…</div>
+    <div style="font-size:12px;color:#6b746a;font-weight:400;">北职工生活区 · 子弟小学 · 南生产厂区 · 东北大煤场</div>
+  </div>
+
+  <div id="canvasWrap"></div>
+  <div id="pinLayer"></div>
+  <div id="toast"></div>
+  <div id="placeBanner"></div>
+  <div id="roamerHud"></div>
+
+  <!-- 左上角控制卡片（手机横/竖屏自动折叠为单行标题胶囊，点 ☰ 展开） -->
+  <aside id="hudTopleft" class="hud-topleft">
+    <div class="brand-row">
+      <div class="brand-title">呼和浩特机床附件厂</div>
+      <div class="brand-row-right">
+        <span class="year-badge">老厂记忆</span>
+        <button type="button" id="btnHudCollapse" class="hud-collapse-btn" title="展开/收起控制面板" aria-label="展开或收起控制面板">☰</button>
+      </div>
+    </div>
+    <div class="hud-collapsible">
+      <div class="brand-sub">东西 500m 校准 · 融合实拍建筑老照片 13 张</div>
+
+      <div class="mode-tabs">
+        <button class="mode-btn active" data-mode="orbit">🛰️ 鸟瞰沙盘</button>
+        <button class="mode-btn" data-mode="walk">🚶 走进大院</button>
+        <button class="mode-btn" data-mode="edit">✏️ 卫星校准</button>
+      </div>
+
+      <div class="toggle-row" style="margin-top:10px;padding-top:9px;border-top:1px dashed rgba(94,82,65,0.25);">
+        <label><input id="toggleSat" type="checkbox" /> 卫星底图</label>
+        <label><input id="togglePins" type="checkbox" checked /> 记忆气泡</label>
+        <label><input id="toggleBillboards" type="checkbox" checked /> 实景画框</label>
+      </div>
+      <div id="statsText" class="stats-bar">正在统计大院建筑…</div>
+      <div id="controlTipText" class="mouse-tip">左键点选/按住平移 · 中键旋转 · 滚轮缩放 · 右键全览</div>
+    </div>
+  </aside>
+
+  <!-- 顶部四季时光胶囊 -->
+  <nav class="season-bar" aria-label="四季与时段切换">
+    <button class="season-btn active" data-season="summer">☀️ 盛夏午后</button>
+    <button class="season-btn" data-season="dusk">🌇 傍晚下班</button>
+    <button class="season-btn" data-season="autumn">🍂 深秋金叶</button>
+    <button class="season-btn" data-season="winter">❄️ 冬日初雪</button>
+  </nav>
+
+  <!-- 右上角操作胶囊区（怀旧口琴音乐盒 + 记忆留言板） -->
+  <div class="topright-actions">
+    <button id="btnAudioToggle" class="audio-fab" title="点击开启怀旧复音口琴与白杨树叶沙沙声">
+      <span class="audio-icon">🎵</span>
+      <span id="audioFabLabel">怀旧口琴</span>
+      <span class="audio-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+    </button>
+    <button id="btnOpenGuestbook" class="guestbook-fab" title="给老厂记忆大院管理员留言">
+      <span>💬</span>
+      <span>记忆留言板</span>
+      <span id="gbCountBadge" class="gb-badge" style="display:none;">0</span>
+    </button>
+  </div>
+
+  <!-- 右上角下拉式怀旧音乐盒（复音口琴 + 白杨树叶沙沙声独立调节） -->
+  <aside id="audioPanel" class="audio-panel" aria-label="怀旧口琴与白杨风声控制">
+    <div class="audio-panel-head">
+      <div class="audio-track-info">
+        <div id="audioTrackTitle" class="audio-track-title">往事只能回味 · 怀旧口琴</div>
+        <div id="audioTrackSub" class="audio-track-sub">复音口琴慢板 · 致敬老厂岁月</div>
+      </div>
+      <button type="button" id="closeAudioPanelBtn" class="audio-close-btn" title="收起">×</button>
+    </div>
+    <div class="audio-transport">
+      <button type="button" id="btnAudioPrev" class="audio-ctrl-btn" title="上一首">⏮ 上一首</button>
+      <button type="button" id="btnAudioPlayPause" class="audio-play-btn">▶ 播放</button>
+      <button type="button" id="btnAudioNext" class="audio-ctrl-btn" title="下一首">下一首 ⏭</button>
+    </div>
+    <div class="audio-mixers">
+      <div class="audio-mixer-row">
+        <label><input id="chkAudioMusic" type="checkbox" checked /> 🎵 复音口琴</label>
+        <input id="rngAudioMusic" type="range" min="0" max="100" value="58" />
+      </div>
+      <div class="audio-mixer-row">
+        <label><input id="chkAudioLeaves" type="checkbox" checked /> 🍃 白杨叶沙沙声</label>
+        <input id="rngAudioLeaves" type="range" min="0" max="100" value="52" />
+      </div>
+    </div>
+    <div class="audio-tip">风声随「盛夏 / 傍晚 / 深秋 / 冬雪」自动变换音色</div>
+  </aside>
+
+  <!-- 手机/触控端右侧单手操控垫（一键切换单指旋转/移动 + 放大缩小 + 全览） -->
+  <div id="touchPad" class="touch-pad" aria-label="手机触控视角控制">
+    <button type="button" id="btnTouchGestureMode" class="touch-btn gesture-toggle" title="切换单指旋转或单指平移">
+      <span class="tp-ico">🔄</span>
+      <span class="tp-lbl">单指旋转</span>
+    </button>
+    <button type="button" id="btnTouchZoomIn" class="touch-btn" title="放大拉近">＋</button>
+    <button type="button" id="btnTouchZoomOut" class="touch-btn" title="缩小拉远">－</button>
+    <button type="button" id="btnTouchOverview" class="touch-btn" title="一键显示全院全景">🗺️</button>
+  </div>
+
+  <!-- 手机端「走进大院」漫步模式虚拟方向垫（仅触控/移动端漫步时显示） -->
+  <div id="mobileWalkPad" class="mobile-walk-pad" aria-label="手机漫步方向控制">
+    <button type="button" class="mwalk-btn up" data-dir="w" aria-label="前进">▲</button>
+    <div class="mwalk-mid">
+      <button type="button" class="mwalk-btn left" data-dir="a" aria-label="向左">◀</button>
+      <button type="button" class="mwalk-btn down" data-dir="s" aria-label="后退">▼</button>
+      <button type="button" class="mwalk-btn right" data-dir="d" aria-label="向右">▶</button>
+    </div>
+  </div>
+
+  <!-- 漫步提示条 -->
+  <div id="walkHint">
+    <span>WASD/方向键漫步 · 拖拽转视角 · 滚轮缩放 · 点击地面走过去</span>
+    <div class="walk-zoom-group">
+      <button id="btnWalkZoomIn" class="walk-zoom-btn" title="拉近视野（滚轮向上）">＋ 拉近</button>
+      <button id="btnWalkZoomOut" class="walk-zoom-btn" title="拉远视野（滚轮向下）">－ 拉远</button>
+    </div>
+    <button id="btnToggleFP">切第一人称视角</button>
+  </div>
+
+  <!-- 底部快捷地标与名场面导览栏（支持左右翻页与滚轮横向滑动） -->
+  <div class="landmark-wrap">
+    <button id="lmScrollLeft" class="lm-arrow" title="向左滚动">‹</button>
+    <div id="landmarkBar" class="landmark-bar"></div>
+    <button id="lmScrollRight" class="lm-arrow" title="向右滚动">›</button>
+  </div>
+
+  <!-- 右侧复古「时空记忆卡片」弹窗 -->
+  <section id="memoryCard" aria-label="老社区记忆档案">
+    <div class="mem-header">
+      <div class="mem-meta">
+        <span id="memZone" class="mem-tag">生产厂区</span>
+        <span id="memYear" class="mem-year">老厂记忆</span>
+      </div>
+      <button id="closeMemoryBtn" class="close-btn" title="关闭">×</button>
+    </div>
+    <div class="mem-photo-wrap">
+      <div class="mem-stage">
+        <img id="memPhoto" alt="记忆老照片" title="点击放大查看高清老照片" />
+        <button id="btnPrevPhoto" class="gallery-nav prev" title="上一张">‹</button>
+        <button id="btnNextPhoto" class="gallery-nav next" title="下一张">›</button>
+        <span id="memPhotoCounter" class="photo-counter">1 / 1</span>
+      </div>
+      <div id="memCaption">2009 实拍档案</div>
+      <div id="memThumbBar" class="mem-thumb-bar"></div>
+    </div>
+    <h2 id="memTitle">建筑记忆标题</h2>
+    <p id="memStory"></p>
+    <div class="mem-actions">
+      <button id="btnEditFromMemory" class="primary-btn">✏️ 修改名称 / 上传老照片 / 写故事</button>
+    </div>
+  </section>
+
+  <!-- 右侧「卫星图校准与老照片编辑器」 -->
+  <aside id="editorPanel" aria-label="卫星图校准编辑器">
+    <div class="ed-header">
+      <span class="ed-title">✏️ 卫星校准编辑器</span>
+      <button id="closeEditorBtn" class="close-btn" title="关闭编辑面板 (Esc)">×</button>
+    </div>
+    <div class="quick-tool-row">
+      <button id="btnDemolishMode" class="danger-btn" style="flex:1;">🔨 快速拆除（点哪拆哪）</button>
+      <button id="btnUndoEdit" class="small-btn" title="撤销上一步编辑">↩️ 撤销</button>
+    </div>
+
+    <div class="ed-sec-title">新增建筑或物件（点击卫星图放置）</div>
+    <div id="presetGrid" class="preset-grid"></div>
+
+    <div class="ed-sec-title">选中建筑校准与属性</div>
+    <div id="editEmptyTip">
+      请直接点击画面中的任意一栋建筑（红顶楼、平房、子弟小学、厂房等），即可修改它的真实名称、层数、朝向，微调对齐卫星图，并上传当年老照片与回忆故事。
+    </div>
+
+    <div id="editFormWrap" style="display:none;">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>建筑名称</label>
+          <input id="edName" type="text" />
+        </div>
+        <div class="form-field">
+          <label>所属片区</label>
+          <input id="edZone" type="text" />
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-field">
+          <label>建筑样式</label>
+          <select id="edType">
+            <option value="bungalow">老红砖平房</option>
+            <option value="apt_red">红顶多层宿舍楼</option>
+            <option value="apt_grey">灰顶多层板楼</option>
+            <option value="sawtooth_factory">锯齿天窗大厂房</option>
+            <option value="workshop">普通车间 / 仓库</option>
+            <option value="tool_workshop">工具车间（白墙红门）</option>
+            <option value="school">学校教学楼</option>
+            <option value="office_building">厂办公大楼</option>
+            <option value="boiler_house">锅炉房</option>
+            <option value="public_hall">俱乐部 / 食堂 / 小卖部</option>
+            <option value="auditorium">红砖红顶大礼堂</option>
+            <option value="old_shop">单层高挑职工商店</option>
+            <option value="guard_house">门卫 / 传达室（一门两窗）</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>楼顶复古招牌文字</label>
+          <input id="edSignText" type="text" placeholder="如：3号楼 / 副食店" />
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-field">
+          <label>东西宽 (米)</label>
+          <input id="edW" type="number" step="1" />
+        </div>
+        <div class="form-field">
+          <label>南北深 (米)</label>
+          <input id="edD" type="number" step="1" />
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-field">
+          <label>层数</label>
+          <input id="edFloors" type="number" min="1" max="12" />
+        </div>
+        <div class="form-field">
+          <label>总高 (米)</label>
+          <input id="edHeight" type="number" step="0.5" />
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-field">
+          <label>墙面色调</label>
+          <input id="edWallColor" type="color" />
+        </div>
+        <div class="form-field">
+          <label>屋顶色调</label>
+          <input id="edRoofColor" type="color" />
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label>旋转角度 (度)</label>
+        <input id="edRot" type="number" step="5" />
+      </div>
+
+      <div class="nudge-row">
+        <button id="btnMoveBuilding" class="small-btn">🧭 挪位置</button>
+        <button id="nudgeN" class="small-btn" title="向北微调">↑</button>
+        <button id="nudgeS" class="small-btn" title="向南微调">↓</button>
+        <button id="nudgeW" class="small-btn" title="向西微调">←</button>
+        <button id="nudgeE" class="small-btn" title="向东微调">→</button>
+      </div>
+
+      <div class="clone-row">
+        <button id="btnClonePlace" class="small-btn clone-main">📋 复制同款(点底图放)</button>
+        <button id="btnCloneSouth" class="small-btn" title="按相同长宽往正南顺延复制一排">⬇️ 往南排一排</button>
+        <button id="btnCloneEast" class="small-btn" title="按相同长宽往正东并排复制一栋">➡️ 往东并排</button>
+      </div>
+
+      <div class="ed-sec-title">绑定老照片与当年故事</div>
+      <div class="photo-upload-box">
+        <img id="edPhotoPreview" alt="老照片预览" />
+        <div class="photo-upload-btns">
+          <label class="upload-label">
+            📷 上传本地老照片
+            <input id="edPhotoInput" type="file" accept="image/*" style="display:none" />
+          </label>
+          <button id="btnClearPhoto" class="small-btn">恢复默认复古图</button>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-field">
+          <label>年代标签</label>
+          <input id="edMemYear" type="text" placeholder="老厂记忆" />
+        </div>
+        <div class="form-field" style="justify-content:flex-end;">
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;margin-bottom:6px;">
+            <input id="edMemBillboard" type="checkbox" /> 街角立起实景画框
+          </label>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label>记忆卡片标题</label>
+        <input id="edMemTitle" type="text" placeholder="如：我们一家住过的3号楼" />
+      </div>
+
+      <div class="form-field">
+        <label>口述故事与回忆</label>
+        <textarea id="edMemStory" placeholder="写下这栋楼或这个街角的往事……"></textarea>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button id="btnApplyEdit" class="primary-btn">💾 保存建筑与记忆</button>
+        <button id="btnDeleteBuilding" class="danger-btn">删除</button>
+      </div>
+    </div>
+
+    <div class="ed-sec-title">存档导出与老厂友分享</div>
+    <div class="io-row">
+      <button id="btnExportJson" class="small-btn">⬇️ 导出 community.json</button>
+      <label class="small-btn" style="cursor:pointer;">
+        ⬆️ 导入 JSON
+        <input id="importJsonInput" type="file" accept=".json" style="display:none" />
+      </label>
+      <button id="btnResetDefault" class="danger-btn" style="padding:5px 8px;font-size:11px;">恢复默认初始</button>
+    </div>
+  </aside>
+
+  <!-- 高清老照片全屏灯箱 -->
+  <div id="photoLightbox" aria-hidden="true">
+    <button id="closeLightboxBtn" class="lightbox-close" title="关闭">×</button>
+    <img id="lightboxImg" alt="高清老照片" />
+    <div id="lightboxCaption"></div>
+  </div>
+
+  <!-- 老厂记忆留言板弹窗（游客提交姓名/联系方式/留言，仅管理员可回答，游客之间不可互评） -->
+  <div id="guestbookOverlay" class="gb-overlay" aria-label="老厂记忆留言板">
+    <section class="gb-modal" role="dialog" aria-modal="true">
+      <header class="gb-header">
+        <div class="gb-title-wrap">
+          <h2>💬 老厂记忆留言板</h2>
+          <span class="gb-rule-tag">仅限向管理员留言 · 游客之间不可互评</span>
+        </div>
+        <div class="gb-head-actions">
+          <button type="button" id="btnToggleAdminLogin" class="gb-admin-trigger">🔑 管理员登录</button>
+          <span id="gbAdminBadgeWrap" class="gb-admin-status" style="display:none;">
+            <span class="gb-admin-pill">🛡️ 管理员已登录</span>
+            <button type="button" id="btnAdminLogout" class="gb-logout-btn">退出</button>
+          </span>
+          <button type="button" id="closeGuestbookBtn" class="close-btn" title="关闭 (Esc)">×</button>
+        </div>
+      </header>
+
+      <!-- 管理员口令登录条（默认折叠，点击右上角钥匙展开） -->
+      <div id="gbAdminLoginBar" class="gb-admin-login-bar" style="display:none;">
+        <span>管理员验证：</span>
+        <input id="gbAdminPwd" type="password" placeholder="请输入管理员口令" autocomplete="current-password" />
+        <button type="button" id="btnAdminLoginSubmit" class="gb-admin-ok-btn">登录</button>
+        <button type="button" id="btnAdminLoginCancel" class="gb-admin-cancel-btn">取消</button>
+      </div>
+
+      <!-- 站长 / 管理员邮箱直联条（公开展示潘强联系邮箱，支持一键发邮件/复制；管理员登录额外显示自动邮件推送状态） -->
+      <div class="gb-email-bar">
+        <div class="gb-email-info">
+          <span>📧 管理员邮箱（<strong id="gbAdminName">潘强</strong>）：</span>
+          <a id="gbAdminEmailLink" class="gb-email-addr" href="mailto:qiang.pan@cadcamcae.cn?subject=%E3%80%90%E5%91%BC%E5%92%8C%E6%B5%A9%E7%89%B9%E6%9C%BA%E5%BA%8A%E9%99%84%E4%BB%B6%E5%8E%823D%E8%AE%B0%E5%BF%86%E5%A4%A7%E9%99%A2%E3%80%91%E8%80%81%E8%A1%97%E5%9D%8A%E7%95%99%E8%A8%80">qiang.pan@cadcamcae.cn</a>
+          <span id="gbMailAutoStatus" class="gb-mail-status" style="display:none;"></span>
+        </div>
+        <div class="gb-email-actions">
+          <a id="btnMailtoAdmin" class="gb-mail-btn primary" href="mailto:qiang.pan@cadcamcae.cn?subject=%E3%80%90%E5%91%BC%E5%92%8C%E6%B5%A9%E7%89%B9%E6%9C%BA%E5%BA%8A%E9%99%84%E4%BB%B6%E5%8E%823D%E8%AE%B0%E5%BF%86%E5%A4%A7%E9%99%A2%E3%80%91%E8%80%81%E8%A1%97%E5%9D%8A%E7%95%99%E8%A8%80">✉️ 发邮件</a>
+          <button type="button" id="btnCopyAdminEmail" class="gb-mail-btn">📋 复制邮箱</button>
+          <button type="button" id="btnTestSmtpEmail" class="gb-mail-btn admin-only" style="display:none;" title="测试自动发信至 qiang.pan@cadcamcae.cn">📨 测试发信</button>
+        </div>
+      </div>
+
+      <!-- 游客留言提交表单 -->
+      <form id="gbForm" class="gb-form" novalidate>
+        <div class="gb-form-row">
+          <div class="gb-field">
+            <label for="gbName">姓名 <span class="req">*</span></label>
+            <input id="gbName" type="text" maxlength="30" placeholder="如：老张 / 88届子弟" required />
+          </div>
+          <div class="gb-field">
+            <label for="gbContact">联系方式 <span class="req">*</span></label>
+            <input id="gbContact" type="text" maxlength="60" placeholder="手机号 / 微信号 / 邮箱（仅管理员可见）" required />
+          </div>
+        </div>
+        <div class="gb-field">
+          <label for="gbContent">留言内容 <span class="req">*</span></label>
+          <textarea id="gbContent" rows="3" maxlength="800" placeholder="写下您的老厂回忆、平房/车间校对线索或老照片提供意向……" required></textarea>
+        </div>
+        <div class="gb-form-foot">
+          <span class="gb-privacy-note">🔒 您的联系方式仅管理员可见；游客之间不能互相回复，由管理员统一解答。</span>
+          <button type="submit" id="gbSubmitBtn" class="gb-submit-btn">📮 提交留言</button>
+        </div>
+      </form>
+
+      <!-- 留言与管理员回复展示列表 -->
+      <div class="gb-list-bar">
+        <span class="gb-list-title">精选留言与官方答复</span>
+        <span id="gbListCount" class="gb-list-count">共 0 条留言</span>
+      </div>
+      <div id="gbList" class="gb-list"></div>
+    </section>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

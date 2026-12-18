@@ -1,0 +1,17 @@
+/assets/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/vendor/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/data/community.json
+  Cache-Control: public, max-age=300, must-revalidate
+
+/src/*
+  Cache-Control: public, max-age=300, must-revalidate
+
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/
+  Cache-Control: public, max-age=0, must-revalidate
