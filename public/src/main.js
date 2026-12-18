@@ -1,5 +1,5 @@
-import * as THREE from '../vendor/three.module.js';
-import { OrbitControls } from '../vendor/OrbitControls.js';
+import * as THREE from '../vendor/three.module.js?v=20261218w2';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=20261218w2';
 import {
   buildBuilding,
   buildProp,
@@ -17,17 +17,17 @@ import {
   buildRoamerPerson,
   uvToWorld,
   worldToUV
-} from './builders.js';
+} from './builders.js?v=20261218w2';
 import {
   createPlaygroundTexture,
   createBasketballCourtTexture,
   createCoalYardTexture,
   getRedBrickFenceTexture,
   generateVintagePlaceholderPhoto
-} from './textures.js';
-import { createEditorController } from './editor.js';
-import { createGuestbookController } from './guestbook.js';
-import { createNostalgiaAudioController } from './audio.js';
+} from './textures.js?v=20261218w2';
+import { createEditorController } from './editor.js?v=20261218w2';
+import { createGuestbookController } from './guestbook.js?v=20261218w2';
+import { createNostalgiaAudioController } from './audio.js?v=20261218w2';
 
 const STORAGE_KEY = 'hhht_machine_tool_2004_v28';
 
@@ -42,9 +42,15 @@ scene.fog = new THREE.FogExp2(0xefe8d8, 0.00072);
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 2200);
 camera.position.set(295, 290, 325);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const isMobileOrWechat = /MicroMessenger|Mobile|Android|iPhone|iPad/i.test(navigator.userAgent || '');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: !isMobileOrWechat, powerPreference: 'high-performance' });
+} catch {
+  renderer = new THREE.WebGLRenderer({ antialias: false });
+}
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileOrWechat ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -79,7 +85,8 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.45);
 sunLight.position.set(220, 310, 190);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+const shadowRes = isMobileOrWechat ? 1024 : 2048;
+sunLight.shadow.mapSize.set(shadowRes, shadowRes);
 sunLight.shadow.camera.near = 40;
 sunLight.shadow.camera.far = 1100;
 const dShadow = 360;

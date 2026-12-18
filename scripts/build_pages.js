@@ -51,7 +51,7 @@ const headersContent = `/assets/*
   Cache-Control: public, max-age=2592000, immutable
 
 /vendor/*
-  Cache-Control: public, max-age=2592000, immutable
+  Cache-Control: public, max-age=300, must-revalidate
 
 /data/community.json
   Cache-Control: public, max-age=300, must-revalidate
