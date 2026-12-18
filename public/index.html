@@ -4,13 +4,16 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>呼和浩特机床附件厂 · 记忆微缩 3D 社区</title>
+  <meta name="description" content="呼和浩特机床附件厂老厂大院记忆微缩 3D 社区：红砖平房小院、子弟小学、大礼堂《少林寺》、怀旧复音口琴与老街坊记忆留言板。" />
   <link rel="stylesheet" href="./src/style.css" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "./vendor/three.module.js"
+  <script>
+    window.addEventListener('error', function (ev) {
+      var mask = document.getElementById('loadingMask');
+      if (mask && mask.style.display !== 'none' && ev && ev.message) {
+        mask.innerHTML = '<div style="color:#a43b2a;padding:16px;text-align:center;line-height:1.6;">页面加载遇到兼容性问题：' +
+          ev.message + '<br><span style="font-size:12px;color:#6b746a;">请尝试刷新，或点击右上角菜单用手机浏览器打开</span></div>';
       }
-    }
+    });
   </script>
 </head>
 <body>

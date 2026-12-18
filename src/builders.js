@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 import { getFacadeTextures, getExactPrimarySchoolTextures, getAuditoriumTextures, getRedBrickTowerTexture, getOldShopTextures, getGuardHouseTextures, createSignTexture, createBillboardTexture, createShaolinPosterTexture, createTicketWindowTexture, createVerticalPlaqueTexture } from './textures.js';
 
 const outlineMat = new THREE.LineBasicMaterial({
