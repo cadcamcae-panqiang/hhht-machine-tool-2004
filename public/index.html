@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>呼和浩特机床附件厂 · 记忆微缩 3D 社区</title>
   <meta name="description" content="呼和浩特机床附件厂老厂大院记忆微缩 3D 社区：红砖平房小院、子弟小学、大礼堂《少林寺》、怀旧复音口琴与老街坊记忆留言板。" />
-  <link rel="stylesheet" href="./style.d41702c0.css" />
+  <link rel="stylesheet" href="./style.5c341f2f.css" />
   <script>
     function showBootError(msg) {
       var mask = document.getElementById('loadingMask');
@@ -34,55 +34,63 @@
   <div id="placeBanner"></div>
   <div id="roamerHud"></div>
 
-  <!-- 左上角控制卡片（手机横/竖屏自动折叠为单行标题胶囊，点 ☰ 展开） -->
-  <aside id="hudTopleft" class="hud-topleft">
-    <div class="brand-row">
-      <div class="brand-title">呼和浩特机床附件厂</div>
-      <div class="brand-row-right">
-        <span class="year-badge">老厂记忆</span>
-        <button type="button" id="btnHudCollapse" class="hud-collapse-btn" title="展开/收起控制面板" aria-label="展开或收起控制面板">☰</button>
-      </div>
+  <!-- 顶部极简一体化单行悬浮工具栏（高仅 40px，最大限度释放 3D 大院视野） -->
+  <header id="topBar" class="topbar-unified" aria-label="大院主控导航栏">
+    <div class="tb-brand">
+      <span class="tb-title" title="呼和浩特机床附件厂 · 东西 500m 复古微缩 3D 社区">机床附件厂</span>
+      <button type="button" id="btnHudCollapse" class="tb-icon-btn" title="展开图层开关与大院统计" aria-label="展开图层与统计">⚙️</button>
     </div>
+
+    <span class="tb-sep" aria-hidden="true"></span>
+
+    <div class="tb-modes" role="group" aria-label="游览模式">
+      <button class="mode-btn active" data-mode="orbit" title="鸟瞰沙盘全景">🛰️<span>鸟瞰</span></button>
+      <button class="mode-btn" data-mode="walk" title="走进大院第一/第三人称漫步">🚶<span>漫步</span></button>
+      <button class="mode-btn" data-mode="ugc" title="标注我家与添置小物件">🏡<span>装扮</span></button>
+    </div>
+
+    <span class="tb-sep" aria-hidden="true"></span>
+
+    <nav class="season-bar" aria-label="四季与时段切换">
+      <button class="season-btn active" data-season="summer" title="盛夏午后">☀️<span>夏</span></button>
+      <button class="season-btn" data-season="dusk" title="傍晚下班">🌇<span>暮</span></button>
+      <button class="season-btn" data-season="autumn" title="深秋金叶">🍂<span>秋</span></button>
+      <button class="season-btn" data-season="winter" title="冬日初雪">❄️<span>雪</span></button>
+    </nav>
+
+    <span class="tb-sep" aria-hidden="true"></span>
+
+    <div class="topright-actions">
+      <button id="btnAudioToggle" class="audio-fab" title="怀旧民谣吉他口琴与白杨树叶沙沙声">
+        <span class="audio-icon">🎵</span>
+        <span id="audioFabLabel">音乐</span>
+        <span class="audio-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+      <button id="btnOpenGuestbook" class="guestbook-fab" title="老厂记忆留言板">
+        <span>💬</span>
+        <span class="tb-btn-txt">留言</span>
+        <span id="gbCountBadge" class="gb-badge" style="display:none;">0</span>
+      </button>
+      <button type="button" id="btnOpenAdminDesk" class="hud-admin-btn" title="管理员标签与内容管理台">🔑<span>管理</span></button>
+    </div>
+  </header>
+
+  <!-- 按需展开的图层与统计小下拉卡（默认收起，绝不遮挡大院画面） -->
+  <aside id="hudTopleft" class="hud-topleft is-collapsed" aria-label="图层开关与大院统计">
     <div class="hud-collapsible">
-      <div class="brand-sub">东西 500m 校准 · 复古微缩 3D 社区</div>
-
-      <div class="mode-tabs">
-        <button class="mode-btn active" data-mode="orbit">🛰️ 鸟瞰沙盘</button>
-        <button class="mode-btn" data-mode="walk">🚶 走进大院</button>
-        <button class="mode-btn" data-mode="ugc">🏡 标注装扮</button>
+      <div class="brand-row">
+        <div class="brand-title">呼和浩特机床附件厂</div>
+        <span class="year-badge">老厂记忆</span>
       </div>
-
-      <div class="toggle-row" style="margin-top:10px;padding-top:9px;border-top:1px dashed rgba(94,82,65,0.25);">
+      <div class="brand-sub">东西 500m 校准 · 复古微缩 3D 社区</div>
+      <div class="toggle-row" style="margin-top:9px;padding-top:8px;border-top:1px dashed rgba(94,82,65,0.25);">
         <label><input id="toggleSat" type="checkbox" /> 卫星底图</label>
         <label><input id="togglePins" type="checkbox" checked /> 记忆气泡</label>
-        <button type="button" id="btnOpenAdminDesk" class="hud-admin-btn" title="管理员标签与内容管理界面">🔑 管理</button>
       </div>
       <div id="statsText" class="stats-bar">正在统计大院建筑…</div>
       <div id="controlTipText" class="mouse-tip">左键点选/按住平移 · 中键旋转 · 滚轮缩放 · 右键全览</div>
     </div>
   </aside>
-
-  <!-- 顶部四季时光胶囊 -->
-  <nav class="season-bar" aria-label="四季与时段切换">
-    <button class="season-btn active" data-season="summer">☀️ 盛夏午后</button>
-    <button class="season-btn" data-season="dusk">🌇 傍晚下班</button>
-    <button class="season-btn" data-season="autumn">🍂 深秋金叶</button>
-    <button class="season-btn" data-season="winter">❄️ 冬日初雪</button>
-  </nav>
-
-  <!-- 右上角操作胶囊区（怀旧口琴音乐盒 + 记忆留言板） -->
-  <div class="topright-actions">
-    <button id="btnAudioToggle" class="audio-fab" title="点击开启怀旧复音口琴与白杨树叶沙沙声">
-      <span class="audio-icon">🎵</span>
-      <span id="audioFabLabel">怀旧口琴</span>
-      <span class="audio-bars" aria-hidden="true"><i></i><i></i><i></i></span>
-    </button>
-    <button id="btnOpenGuestbook" class="guestbook-fab" title="给老厂记忆大院管理员留言">
-      <span>💬</span>
-      <span>记忆留言板</span>
-      <span id="gbCountBadge" class="gb-badge" style="display:none;">0</span>
-    </button>
-  </div>
 
   <!-- 右上角下拉式怀旧音乐盒（复音口琴 + 白杨树叶沙沙声独立调节） -->
   <aside id="audioPanel" class="audio-panel" aria-label="怀旧口琴与白杨风声控制">
@@ -407,7 +415,7 @@
     </section>
   </div>
 
-  <script defer src="./app.91353a40.js"></script>
+  <script defer src="./app.3735505d.js"></script>
   <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}</script>
 </body>
 </html>

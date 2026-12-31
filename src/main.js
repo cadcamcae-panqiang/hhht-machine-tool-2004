@@ -4773,11 +4773,18 @@ if (btnTouchZoomOut) btnTouchZoomOut.onclick = () => zoomOrbitSmooth(1.35);
 if (btnTouchOverview) btnTouchOverview.onclick = () => showAllCommunityView();
 
 if (btnHudCollapse && hudTopleftEl) {
-  btnHudCollapse.onclick = () => {
-    userToggledHud = true;
+  btnHudCollapse.onclick = (e) => {
+    e.stopPropagation();
     const collapsed = hudTopleftEl.classList.toggle('is-collapsed');
-    btnHudCollapse.textContent = collapsed ? '☰' : '✕';
+    btnHudCollapse.classList.toggle('active', !collapsed);
   };
+  // 点击面板外任意区域自动收起下拉小卡，保持画面通透
+  document.addEventListener('pointerdown', (e) => {
+    if (hudTopleftEl.classList.contains('is-collapsed')) return;
+    if (hudTopleftEl.contains(e.target) || btnHudCollapse.contains(e.target)) return;
+    hudTopleftEl.classList.add('is-collapsed');
+    btnHudCollapse.classList.remove('active');
+  });
 }
 
 // 手机端「走进大院」虚拟方向键（按住连续行走，松手即停）
@@ -4814,18 +4821,7 @@ function handleViewportResize() {
   renderer.setSize(w, h);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-  // 小屏手机（横屏/竖屏）自动折叠左上面板留出大视野，桌面宽屏自动完整展开
-  if (hudTopleftEl) {
-    const compact = isCompactViewport();
-    if (!compact) {
-      hudTopleftEl.classList.remove('is-collapsed');
-      userToggledHud = false;
-      if (btnHudCollapse) btnHudCollapse.textContent = '☰';
-    } else if (!userToggledHud) {
-      hudTopleftEl.classList.add('is-collapsed');
-      if (btnHudCollapse) btnHudCollapse.textContent = '☰';
-    }
-  }
+  // 顶栏已整合为 40px 极简单行条，下拉信息卡默认保持收起释放 3D 大院视野
   syncTouchModeUI(true);
 }
 

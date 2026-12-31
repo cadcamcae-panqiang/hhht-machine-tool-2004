@@ -878,9 +878,12 @@ export function createNostalgiaAudioController({ showToast }) {
 
   function syncUI() {
     const tr = TRACKS[trackIndex];
-    if (fabBtn) fabBtn.classList.toggle('playing', isPlaying);
+    if (fabBtn) {
+      fabBtn.classList.toggle('playing', isPlaying);
+      fabBtn.title = isPlaying ? `正在演奏：${tr.title}` : '怀旧民谣吉他口琴与白杨树叶沙沙声';
+    }
     if (fabLabel) {
-      fabLabel.textContent = isPlaying ? `演奏中 · ${tr.title.split(' · ')[0]}` : '怀旧口琴';
+      fabLabel.textContent = isPlaying ? '演奏' : '音乐';
     }
     if (btnPlayPause) {
       btnPlayPause.textContent = isPlaying ? '⏸ 暂停' : '▶ 播放';

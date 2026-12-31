@@ -106,7 +106,7 @@ export function createGuestbookController({
     if (adminTabsBar) adminTabsBar.style.display = isAdmin ? 'flex' : 'none';
     if (adminDeskBtn) {
       adminDeskBtn.classList.toggle('is-admin', isAdmin);
-      adminDeskBtn.textContent = isAdmin ? '🛡️ 管理台' : '🔑 管理';
+      adminDeskBtn.innerHTML = isAdmin ? '🛡️<span>管理</span>' : '🔑<span>管理</span>';
       adminDeskBtn.title = isAdmin ? '已登录管理员：点击管理全院标签与内容' : '管理员登录：删除或修改标签、物件与留言';
     }
     if (!isAdmin) switchAdminTab('messages');
