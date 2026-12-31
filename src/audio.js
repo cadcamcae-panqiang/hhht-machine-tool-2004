@@ -25,9 +25,107 @@ function noteToFreq(note) {
 }
 
 // =========================================================================
-// 四首怀旧音乐盒曲谱（首曲为原创北方民谣指弹吉他 + 口琴《老院记事》，零版权风险）
+// 五首怀旧音乐盒曲谱（首曲为物理建模 6/8 拍无缝循环原声民谣吉他《白杨旧梦》）
 // =========================================================================
 const TRACKS = [
+  {
+    id: 'poplar_folk_guitar',
+    title: '白杨旧梦 · 原声民谣吉他',
+    subtitle: '6/8拍双木吉他指弹与扫弦 · 无缝循环纯音乐',
+    bpm: 132, // 1拍 = 1个八分音符（每小节6拍 ≈ 2.73秒，经典温柔摇曳的6/8拍北方民谣慢板）
+    seamlessLoop: true,
+    melody: [
+      // 【Intro 前奏 4 小节 = 24 拍】左节奏吉他指弹铺底，右主奏吉他清澈点出怀旧动机
+      ['E4', 2, { inst: 'guitar_lead', vel: 0.78 }], ['G4', 1, { inst: 'guitar_lead', vel: 0.72 }], ['C5', 2, { inst: 'guitar_lead', vel: 0.85 }], ['B4', 1, { inst: 'guitar_lead', vel: 0.76 }],
+      ['G4', 3, { inst: 'guitar_lead', vel: 0.80 }], ['D4', 2, { inst: 'guitar_lead', vel: 0.72 }], ['E4', 1, { inst: 'guitar_lead', vel: 0.74 }],
+      ['A4', 2, { inst: 'guitar_lead', vel: 0.82 }], ['G4', 1, { inst: 'guitar_lead', vel: 0.75 }], ['E4', 2, { inst: 'guitar_lead', vel: 0.76 }], ['D4', 1, { inst: 'guitar_lead', vel: 0.70 }],
+      ['C4', 3, { inst: 'guitar_lead', vel: 0.78 }], ['R', 2], ['G3', 1, { inst: 'guitar_lead', vel: 0.68 }],
+
+      // 【Verse A1 主歌一段 8 小节 = 48 拍】温暖中音区娓娓道来，像夕阳下坐在红砖院门口听故事
+      ['C4', 2, { inst: 'guitar_lead', vel: 0.82 }], ['E4', 1, { inst: 'guitar_lead', vel: 0.84 }], ['G4', 2, { inst: 'guitar_lead', vel: 0.90 }], ['E4', 1, { inst: 'guitar_lead', vel: 0.80 }],
+      ['D4', 3, { inst: 'guitar_lead', vel: 0.82 }], ['G4', 2, { inst: 'guitar_lead', vel: 0.84 }], ['E4', 1, { inst: 'guitar_lead', vel: 0.78 }],
+      ['E4', 2, { inst: 'guitar_lead', vel: 0.84 }], ['C4', 1, { inst: 'guitar_lead', vel: 0.78 }], ['A4', 2, { inst: 'guitar_lead', vel: 0.92 }], ['G4', 1, { inst: 'guitar_lead', vel: 0.84 }],
+      ['E4', 4, { inst: 'guitar_lead', vel: 0.84 }], ['D4', 1, { inst: 'guitar_lead', vel: 0.74 }], ['E4', 1, { inst: 'guitar_lead', vel: 0.78 }],
+      ['F4', 2, { inst: 'guitar_lead', vel: 0.86 }], ['A4', 1, { inst: 'guitar_lead', vel: 0.88 }], ['C5', 2, { inst: 'guitar_lead', vel: 0.94 }], ['A4', 1, { inst: 'guitar_lead', vel: 0.84 }],
+      ['G4', 3, { inst: 'guitar_lead', vel: 0.86 }], ['E4', 2, { inst: 'guitar_lead', vel: 0.80 }], ['C4', 1, { inst: 'guitar_lead', vel: 0.76 }],
+      ['D4', 2, { inst: 'guitar_lead', vel: 0.82 }], ['E4', 1, { inst: 'guitar_lead', vel: 0.84 }], ['F4', 2, { inst: 'guitar_lead', vel: 0.88 }], ['E4', 1, { inst: 'guitar_lead', vel: 0.80 }],
+      ['D4', 4, { inst: 'guitar_lead', vel: 0.84 }], ['R', 1], ['G4', 1, { inst: 'guitar_lead', vel: 0.80 }],
+
+      // 【Verse A2 主歌二段 8 小节 = 48 拍】旋律略微上扬，加入柔美滑音感与轻箱鼓微拍
+      ['E4', 2, { inst: 'guitar_lead', vel: 0.86 }], ['G4', 1, { inst: 'guitar_lead', vel: 0.88 }], ['C5', 2, { inst: 'guitar_lead', vel: 0.95 }], ['B4', 1, { inst: 'guitar_lead', vel: 0.88 }],
+      ['B4', 2, { inst: 'guitar_lead', vel: 0.88 }], ['A4', 1, { inst: 'guitar_lead', vel: 0.84 }], ['G4', 2, { inst: 'guitar_lead', vel: 0.86 }], ['D4', 1, { inst: 'guitar_lead', vel: 0.78 }],
+      ['E4', 2, { inst: 'guitar_lead', vel: 0.86 }], ['A4', 1, { inst: 'guitar_lead', vel: 0.90 }], ['C5', 2, { inst: 'guitar_lead', vel: 0.96 }], ['A4', 1, { inst: 'guitar_lead', vel: 0.86 }],
+      ['G4', 4, { inst: 'guitar_lead', vel: 0.88 }], ['E4', 1, { inst: 'guitar_lead', vel: 0.80 }], ['G4', 1, { inst: 'guitar_lead', vel: 0.84 }],
+      ['A4', 2, { inst: 'guitar_lead', vel: 0.92 }], ['C5', 1, { inst: 'guitar_lead', vel: 0.94 }], ['D5', 2, { inst: 'guitar_lead', vel: 0.98 }], ['C5', 1, { inst: 'guitar_lead', vel: 0.90 }],
+      ['G4', 2, { inst: 'guitar_lead', vel: 0.88 }], ['A4', 1, { inst: 'guitar_lead', vel: 0.88 }], ['G4', 2, { inst: 'guitar_lead', vel: 0.86 }], ['E4', 1, { inst: 'guitar_lead', vel: 0.80 }],
+      ['D4', 2, { inst: 'guitar_lead', vel: 0.84 }], ['G4', 1, { inst: 'guitar_lead', vel: 0.88 }], ['A4', 2, { inst: 'guitar_lead', vel: 0.92 }], ['G4', 1, { inst: 'guitar_lead', vel: 0.86 }],
+      ['C5', 4, { inst: 'guitar_lead', vel: 0.94 }], ['R', 1], ['C5', 1, { inst: 'guitar_lead', vel: 0.90 }],
+
+      // 【Chorus B 副歌 12 小节 = 72 拍】6/8 拍原声民谣扫弦 + 暖贝斯 + 轻箱鼓 + 暖大提琴！含 Fm6 催泪转折
+      ['F5', 2, { inst: 'guitar_lead', vel: 1.00 }], ['E5', 1, { inst: 'guitar_lead', vel: 0.95 }], ['C5', 2, { inst: 'guitar_lead', vel: 0.94 }], ['A4', 1, { inst: 'guitar_lead', vel: 0.88 }],
+      ['D5', 2, { inst: 'guitar_lead', vel: 0.96 }], ['C5', 1, { inst: 'guitar_lead', vel: 0.92 }], ['B4', 2, { inst: 'guitar_lead', vel: 0.90 }], ['G4', 1, { inst: 'guitar_lead', vel: 0.84 }],
+      ['E5', 2, { inst: 'guitar_lead', vel: 0.98 }], ['D5', 1, { inst: 'guitar_lead', vel: 0.94 }], ['B4', 2, { inst: 'guitar_lead', vel: 0.90 }], ['G4', 1, { inst: 'guitar_lead', vel: 0.84 }],
+      ['C5', 3, { inst: 'guitar_lead', vel: 0.96 }], ['A4', 2, { inst: 'guitar_lead', vel: 0.88 }], ['G4', 1, { inst: 'guitar_lead', vel: 0.84 }],
+      ['A4', 2, { inst: 'guitar_lead', vel: 0.92 }], ['C5', 1, { inst: 'guitar_lead', vel: 0.94 }], ['D5', 2, { inst: 'guitar_lead', vel: 0.98 }], ['C5', 1, { inst: 'guitar_lead', vel: 0.90 }],
+      ['B4', 2, { inst: 'guitar_lead', vel: 0.92 }], ['A4', 1, { inst: 'guitar_lead', vel: 0.88 }], ['G4', 3, { inst: 'guitar_lead', vel: 0.90 }],
+      ['E5', 3, { inst: 'guitar_lead', vel: 1.00 }], ['D5', 2, { inst: 'guitar_lead', vel: 0.94 }], ['C5', 1, { inst: 'guitar_lead', vel: 0.92 }],
+      ['C5', 4, { inst: 'guitar_lead', vel: 0.94 }], ['B4', 1, { inst: 'guitar_lead', vel: 0.88 }], ['C5', 1, { inst: 'guitar_lead', vel: 0.92 }],
+      // Fm6 降六级小和弦怀旧一击：Ab4 温柔深情，勾起满院旧时光
+      ['D5', 2, { inst: 'guitar_lead', vel: 0.98 }], ['C5', 1, { inst: 'guitar_lead', vel: 0.92 }], ['A4', 2, { inst: 'guitar_lead', vel: 0.90 }], ['C5', 1, { inst: 'guitar_lead', vel: 0.92 }],
+      ['C5', 2, { inst: 'guitar_lead', vel: 0.94 }], ['Ab4', 2, { inst: 'guitar_lead', vel: 0.96 }], ['G4', 2, { inst: 'guitar_lead', vel: 0.88 }],
+      ['E4', 2, { inst: 'guitar_lead', vel: 0.88 }], ['G4', 1, { inst: 'guitar_lead', vel: 0.90 }], ['C5', 2, { inst: 'guitar_lead', vel: 0.94 }], ['A4', 1, { inst: 'guitar_lead', vel: 0.88 }],
+      ['G4', 3, { inst: 'guitar_lead', vel: 0.90 }], ['D5', 2, { inst: 'guitar_lead', vel: 0.92 }], ['B4', 1, { inst: 'guitar_lead', vel: 0.86 }],
+
+      // 【Outro / Loop Bridge 4 小节 = 24 拍】撤鼓回归温柔指弹，自然衔接回第 1 小节 C 和弦实现无缝循环！
+      ['A4', 2, { inst: 'guitar_lead', vel: 0.82 }], ['G4', 1, { inst: 'guitar_lead', vel: 0.78 }], ['F4', 2, { inst: 'guitar_lead', vel: 0.80 }], ['E4', 1, { inst: 'guitar_lead', vel: 0.76 }],
+      ['D4', 3, { inst: 'guitar_lead', vel: 0.78 }], ['G4', 2, { inst: 'guitar_lead', vel: 0.80 }], ['F4', 1, { inst: 'guitar_lead', vel: 0.76 }],
+      ['E4', 3, { inst: 'guitar_lead', vel: 0.80 }], ['C4', 3, { inst: 'guitar_lead', vel: 0.76 }],
+      ['D4', 3, { inst: 'guitar_lead', vel: 0.76 }], ['G4', 2, { inst: 'guitar_lead', vel: 0.78 }], ['D4', 1, { inst: 'guitar_lead', vel: 0.72 }]
+    ],
+    chords: [
+      // Intro 4 小节（6拍/小节，柔和 6/8 指弹）
+      [['C3', 'G3', 'C4', 'E4', 'G4'], 6, 'folk68_soft'],
+      [['B2', 'G3', 'B3', 'D4', 'G4'], 6, 'folk68_soft'],
+      [['A2', 'E3', 'A3', 'C4', 'E4'], 6, 'folk68_soft'],
+      [['C3', 'G3', 'C4', 'E4', 'G4'], 6, 'folk68_soft'],
+      // Verse A1 8 小节（6/8 指弹 + 暖木贝斯）
+      [['C3', 'G3', 'C4', 'E4', 'G4'], 6, 'folk68_pick'],
+      [['B2', 'G3', 'B3', 'D4', 'G4'], 6, 'folk68_pick'],
+      [['A2', 'E3', 'A3', 'C4', 'E4'], 6, 'folk68_pick'],
+      [['E2', 'B2', 'E3', 'G3', 'B3'], 6, 'folk68_pick'],
+      [['F2', 'C3', 'F3', 'A3', 'E4'], 6, 'folk68_pick'],
+      [['E2', 'C3', 'G3', 'C4', 'E4'], 6, 'folk68_pick'],
+      [['D2', 'A2', 'D3', 'F3', 'C4'], 6, 'folk68_pick'],
+      [['G2', 'D3', 'G3', 'B3', 'D4'], 6, 'folk68_pick'],
+      // Verse A2 8 小节（6/8 指弹 + 暖贝斯 + 轻柔木箱鼓）
+      [['C3', 'G3', 'C4', 'E4', 'G4'], 6, 'folk68_groove'],
+      [['B2', 'G3', 'B3', 'D4', 'G4'], 6, 'folk68_groove'],
+      [['A2', 'E3', 'A3', 'C4', 'E4'], 6, 'folk68_groove'],
+      [['E2', 'B2', 'E3', 'G3', 'B3'], 6, 'folk68_groove'],
+      [['F2', 'C3', 'F3', 'A3', 'C4'], 6, 'folk68_groove'],
+      [['E2', 'C3', 'G3', 'C4', 'E4'], 6, 'folk68_groove'],
+      [['D2', 'A2', 'D3', 'F3', 'C4'], 6, 'folk68_groove'],
+      [['G2', 'D3', 'G3', 'B3', 'F4'], 6, 'folk68_groove'],
+      // Chorus B 12 小节（6/8 民谣原声扫弦 + 暖贝斯 + 箱鼓 + 暖大提琴垫音！）
+      [['F2', 'C3', 'F3', 'A3', 'C4'], 6, 'folk68_strum'],
+      [['G2', 'D3', 'G3', 'B3', 'D4'], 6, 'folk68_strum'],
+      [['E2', 'B2', 'E3', 'G3', 'B3'], 6, 'folk68_strum'],
+      [['A2', 'E3', 'A3', 'C4', 'E4'], 6, 'folk68_strum'],
+      [['D2', 'A2', 'D3', 'F3', 'C4'], 6, 'folk68_strum'],
+      [['G2', 'D3', 'G3', 'B3', 'D4'], 6, 'folk68_strum'],
+      [['C3', 'G3', 'C4', 'E4', 'G4'], 6, 'folk68_strum'],
+      [['C3', 'G3', 'Bb3', 'E4', 'G4'], 6, 'folk68_strum'],
+      [['F2', 'C3', 'F3', 'A3', 'C4'], 6, 'folk68_strum'],
+      [['F2', 'C3', 'F3', 'Ab3', 'D4'], 6, 'folk68_strum'],
+      [['E2', 'C3', 'G3', 'C4', 'E4'], 6, 'folk68_strum'],
+      [['G2', 'D3', 'G3', 'B3', 'F4'], 6, 'folk68_strum'],
+      // Outro / Seamless Loop Bridge 4 小节（自然滑回 C 大调前奏，零突兀循环）
+      [['F2', 'C3', 'F3', 'A3', 'E4'], 6, 'folk68_soft'],
+      [['G2', 'D3', 'G3', 'B3', 'D4'], 6, 'folk68_soft'],
+      [['C3', 'G3', 'C4', 'E4', 'G4'], 6, 'folk68_soft'],
+      [['G2', 'D3', 'G3', 'C4', 'D4'], 6, 'folk68_soft']
+    ]
+  },
   {
     id: 'laoyuan_folk',
     title: '老院记事 · 民谣室内乐',
@@ -356,9 +454,11 @@ export function createNostalgiaAudioController({ showToast }) {
   let ctx = null;
   let masterGain = null;
   let musicGain = null;
+  let guitarBus = null;
   let leavesGain = null;
   let reverbNode = null;
   let noiseBuf = null;
+  const ksBufferCache = new Map();
 
   // 白杨树叶沙沙声节点引用
   let leavesRunning = false;
@@ -424,6 +524,36 @@ export function createNostalgiaAudioController({ showToast }) {
     musicGain.gain.value = musicEnabled ? musicVolume : 0;
     musicGain.connect(masterGain);
     musicGain.connect(reverbNode);
+
+    // 专属木吉他云杉共鸣箱 EQ 总线（115Hz 木箱低腔 + 245Hz 暖体 + 2.9kHz 钢弦柔泽 + 6.2kHz 去电子毛刺）
+    const gBodyLow = ctx.createBiquadFilter();
+    gBodyLow.type = 'peaking';
+    gBodyLow.frequency.value = 118;
+    gBodyLow.Q.value = 1.4;
+    gBodyLow.gain.value = 3.6;
+
+    const gBodyWarm = ctx.createBiquadFilter();
+    gBodyWarm.type = 'peaking';
+    gBodyWarm.frequency.value = 248;
+    gBodyWarm.Q.value = 1.6;
+    gBodyWarm.gain.value = 2.4;
+
+    const gStringAir = ctx.createBiquadFilter();
+    gStringAir.type = 'peaking';
+    gStringAir.frequency.value = 2850;
+    gStringAir.Q.value = 1.1;
+    gStringAir.gain.value = 1.8;
+
+    const gHiCut = ctx.createBiquadFilter();
+    gHiCut.type = 'lowpass';
+    gHiCut.frequency.value = 6000;
+    gHiCut.Q.value = 0.7;
+
+    guitarBus = gBodyLow;
+    gBodyLow.connect(gBodyWarm);
+    gBodyWarm.connect(gStringAir);
+    gStringAir.connect(gHiCut);
+    gHiCut.connect(musicGain);
 
     leavesGain = ctx.createGain();
     leavesGain.gain.value = leavesEnabled ? leavesVolume : 0;
@@ -566,50 +696,174 @@ export function createNostalgiaAudioController({ showToast }) {
   }
 
   /**
-   * 单根民谣钢弦木吉他拨弦合成（真实泛音衰减 + 轻微左声道摆位）
+   * Karplus-Strong 真实物理建模原声钢弦木吉他拨弦采样（缓存复用，彻底摆脱电子振荡器生硬感！）
    */
-  function pluckGuitarString(freq, startTime, sustain, gainPeak = 0.09, bright = 1850) {
-    if (!ctx || !freq) return;
-    const t = startTime;
-    const bodyOsc = ctx.createOscillator();
-    bodyOsc.type = 'triangle';
-    bodyOsc.frequency.setValueAtTime(freq, t);
+  function getKarplusGuitarBuffer(freq, bright = 0.56) {
+    if (!ctx || !freq) return null;
+    const key = `${Math.round(freq * 10)}_${Math.round(bright * 10)}`;
+    if (ksBufferCache.has(key)) return ksBufferCache.get(key);
 
-    const strOsc = ctx.createOscillator();
-    strOsc.type = 'sawtooth';
-    strOsc.frequency.setValueAtTime(freq, t);
-    strOsc.detune.setValueAtTime(2.4, t);
+    const sr = ctx.sampleRate;
+    const durSec = freq < 160 ? 3.2 : (freq < 330 ? 2.6 : 2.1);
+    const total = Math.floor(sr * durSec);
+    const buf = ctx.createBuffer(1, total, sr);
+    const out = buf.getChannelData(0);
 
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(bright, t);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(260, bright * 0.22), t + sustain);
-    lp.Q.value = 0.85;
+    // 精确分数周期长度（消除高音音准漂移）
+    const exactPeriod = sr / freq;
+    const N = Math.max(16, Math.floor(exactPeriod));
+    const frac = exactPeriod - N;
 
-    const bG = ctx.createGain(); bG.gain.value = 0.78;
-    const sG = ctx.createGain();
-    sG.gain.setValueAtTime(0.26, t);
-    sG.gain.exponentialRampToValueAtTime(0.012, t + Math.min(0.24, sustain));
+    // 1) 拨片/指腹拨弦激励：柔和粉红噪声 + 拨弦位置梳状滤波（模拟离琴桥 ~1/5 处拨响）
+    const ring = new Float32Array(N + 2);
+    let lp = 0;
+    let sum = 0;
+    const pickPos = Math.max(2, Math.floor(N * 0.21));
+    const rawNoise = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const w = Math.random() * 2 - 1;
+      lp = lp * (0.62 - bright * 0.22) + w * (0.38 + bright * 0.22);
+      rawNoise[i] = lp;
+    }
+    for (let i = 0; i < N; i++) {
+      const v = rawNoise[i] - 0.65 * rawNoise[(i + N - pickPos) % N];
+      ring[i] = v;
+      sum += v;
+    }
+    const dc = sum / N;
+    for (let i = 0; i < N; i++) ring[i] -= dc;
 
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime(gainPeak, t + 0.01);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + sustain);
+    // 2) Karplus-Strong 物理弦振动与琴桥阻尼递推
+    const damping = freq < 180 ? 0.9968 : (freq < 400 ? 0.9958 : 0.9942);
+    const blend = 0.42 + bright * 0.16; // 越大高频保留越久
+    let ptr = 0;
+    let prevOut = 0;
+    let maxAmp = 0.0001;
+    const attackSamples = Math.min(Math.floor(sr * 0.0035), total);
 
-    bodyOsc.connect(bG); bG.connect(lp);
-    strOsc.connect(sG); sG.connect(lp);
-    lp.connect(env);
-    if (ctx.createStereoPanner) {
-      const pan = ctx.createStereoPanner();
-      pan.pan.value = -0.18;
-      env.connect(pan);
-      pan.connect(musicGain);
-    } else {
-      env.connect(musicGain);
+    for (let i = 0; i < total; i++) {
+      const cur = ring[ptr];
+      const next = ring[(ptr + 1) % N];
+      // 分数延迟线性插值保证精准音高
+      const interp = cur * (1 - frac) + next * frac;
+      const filtered = damping * (blend * interp + (1 - blend) * prevOut);
+      prevOut = interp;
+      ring[ptr] = filtered;
+      ptr = (ptr + 1) % N;
+
+      // 极短 3.5ms 柔起音 + 尾端 40ms 淡出防咔哒
+      let env = 1;
+      if (i < attackSamples) env = i / attackSamples;
+      else if (i > total - 1800) env = Math.max(0, (total - i) / 1800);
+      const s = interp * env;
+      out[i] = s;
+      const a = Math.abs(s);
+      if (a > maxAmp) maxAmp = a;
     }
 
-    bodyOsc.start(t); strOsc.start(t);
-    bodyOsc.stop(t + sustain + 0.05); strOsc.stop(t + sustain + 0.05);
+    // 归一化幅度，确保不同音区音量均匀自然
+    const norm = 0.86 / maxAmp;
+    for (let i = 0; i < total; i++) out[i] *= norm;
+
+    ksBufferCache.set(key, buf);
+    return buf;
+  }
+
+  /**
+   * 播放真实物理建模原声木吉他拨弦（支持左右声场摆位，区分节奏吉他与主奏吉他！）
+   */
+  function pluckGuitarString(freq, startTime, sustain, gainPeak = 0.14, bright = 1850, panVal = -0.22) {
+    if (!ctx || !freq) return;
+    const brightNorm = Math.max(0.2, Math.min(0.9, (bright - 1000) / 1600));
+    const buf = getKarplusGuitarBuffer(freq, brightNorm);
+    if (!buf) return;
+
+    const t = startTime;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+
+    const env = ctx.createGain();
+    const playDur = Math.min(buf.duration, Math.max(0.45, sustain));
+    env.gain.setValueAtTime(gainPeak, t);
+    env.gain.setValueAtTime(gainPeak * 0.92, t + playDur * 0.72);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + playDur + 0.14);
+
+    src.connect(env);
+    const dest = guitarBus || musicGain;
+    if (ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = panVal;
+      env.connect(pan);
+      pan.connect(dest);
+    } else {
+      env.connect(dest);
+    }
+    src.start(t);
+    src.stop(t + playDur + 0.18);
+  }
+
+  /**
+   * 6/8 拍原声民谣木吉他扫弦与轻柔 6/8 箱鼓（专为《白杨旧梦》定制！）
+   */
+  function playFolk68StrumBar(notes, startTime, duration) {
+    if (!ctx || !notes || !notes.length) return;
+    const eighth = duration / 6;
+    // 经典温柔 6/8 拍民谣扫弦：1(强下) · 3(轻上) · 4(次强下) · 5(轻下) · 6(轻上)
+    const pattern = [
+      { off: 0, dir: 'down', vol: 0.115, bright: 2050 },
+      { off: 2, dir: 'up',   vol: 0.056, bright: 2250 },
+      { off: 3, dir: 'down', vol: 0.092, bright: 1950 },
+      { off: 4, dir: 'down', vol: 0.060, bright: 1850 },
+      { off: 5, dir: 'up',   vol: 0.052, bright: 2200 }
+    ];
+    pattern.forEach((st) => {
+      const baseT = startTime + st.off * eighth;
+      const ordered = st.dir === 'down' ? notes : [...notes].slice(1).reverse();
+      const spread = st.dir === 'down' ? 0.022 : 0.016;
+      ordered.forEach((n, idx) => {
+        const f = noteToFreq(n);
+        if (!f) return;
+        pluckGuitarString(f, baseT + idx * spread, 1.35, st.vol * (idx === 0 ? 1.15 : 0.88), st.bright, -0.24);
+      });
+    });
+  }
+
+  function playCajon68Bar(startTime, duration, full = false) {
+    if (!ctx) return;
+    const eighth = duration / 6;
+    const hitKick = (t, vol) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(98, t);
+      osc.frequency.exponentialRampToValueAtTime(45, t + 0.14);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      osc.connect(g); g.connect(musicGain);
+      osc.start(t); osc.stop(t + 0.23);
+    };
+    const hitBrush = (t, vol) => {
+      if (!noiseBuf) return;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1750;
+      bp.Q.value = 1.4;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      src.connect(bp); bp.connect(g); g.connect(musicGain);
+      src.start(t, Math.random() * 4, 0.12);
+    };
+    hitKick(startTime, full ? 0.15 : 0.10);
+    hitBrush(startTime + eighth * 3, full ? 0.068 : 0.042);
+    if (full) {
+      hitKick(startTime + eighth * 2, 0.065);
+      hitKick(startTime + eighth * 5, 0.072);
+    }
   }
 
   /**
@@ -796,6 +1050,40 @@ export function createNostalgiaAudioController({ showToast }) {
    */
   function playAccompChord(notes, startTime, duration, style = '') {
     if (!ctx || !notes || !notes.length) return;
+
+    // 6/8 拍原声民谣吉他体系（《白杨旧梦》专属：柔和指弹 / 流动指弹 / 轻箱鼓指弹 / 深情扫弦）
+    if (style === 'folk68_soft' || style === 'folk68_pick' || style === 'folk68_groove') {
+      const eighth = duration / 6;
+      const n = notes.length;
+      // 经典 6/8 拍民谣摇篮指弹：根音(1) → 中低(2) → 高音(3) → 顶弦(4) → 高音(5) → 中低(6)
+      const order = [0, 1, Math.min(2, n - 1), Math.min(4, n - 1), Math.min(3, n - 1), Math.min(2, n - 1)];
+      const dyn = [1.18, 0.72, 0.80, 0.94, 0.76, 0.70];
+      order.forEach((idxInChord, stepIdx) => {
+        const f = noteToFreq(notes[idxInChord]);
+        if (!f) return;
+        const humanOffset = stepIdx % 2 === 1 ? 0.005 : 0;
+        const sus = stepIdx === 0 ? Math.min(duration * 0.96, 2.7) : 1.75;
+        pluckGuitarString(f, startTime + stepIdx * eighth + humanOffset, sus, 0.108 * dyn[stepIdx], 1900, -0.24);
+      });
+      if (style === 'folk68_pick' || style === 'folk68_groove') {
+        playWarmBass(notes[0], startTime, eighth * 3.1, 0.14);
+        playWarmBass(notes[0], startTime + eighth * 3, eighth * 2.8, 0.095);
+      }
+      if (style === 'folk68_groove') {
+        playCajon68Bar(startTime, duration, false);
+      }
+      return;
+    }
+
+    if (style === 'folk68_strum') {
+      const eighth = duration / 6;
+      playFolk68StrumBar(notes, startTime, duration);
+      playWarmBass(notes[0], startTime, eighth * 3.1, 0.17);
+      playWarmBass(notes[0], startTime + eighth * 3, eighth * 2.8, 0.13);
+      playCajon68Bar(startTime, duration, true);
+      playWarmStringPad(notes, startTime, duration, 0.036);
+      return;
+    }
 
     if (style === 'intro' || style === 'outro' || style === 'bridge') {
       // 清澈空灵指弹分解 + 暖弦乐（桥段）
@@ -1017,7 +1305,10 @@ export function createNostalgiaAudioController({ showToast }) {
       if (musicEnabled && note && note !== 'R') {
         const freq = noteToFreq(note);
         const vel = (opt && opt.vel) || 0.9;
-        if (opt && opt.inst === 'bell') {
+        if (opt && opt.inst === 'guitar_lead') {
+          // 右微偏(+0.20)清澈主奏原声木吉他，与左微偏节奏吉他自然对话！
+          pluckGuitarString(freq, nextMelTime, Math.max(1.25, dur * 1.45), 0.21 * vel, 2280, 0.20);
+        } else if (opt && opt.inst === 'bell') {
           playBellHarmonicNote(freq, nextMelTime, dur, vel);
         } else {
           const graceFreq = opt && opt.grace ? noteToFreq(opt.grace) : 0;
@@ -1028,13 +1319,20 @@ export function createNostalgiaAudioController({ showToast }) {
       nextMelTime += dur;
       melIdx++;
       if (melIdx >= track.melody.length) {
-        // 一曲终了：停顿 1.6 秒静听白杨树叶沙沙声，然后自动循环下一首怀旧曲
-        trackIndex = (trackIndex + 1) % TRACKS.length;
-        melIdx = 0;
-        chordIdx = 0;
-        nextMelTime += 1.6;
-        nextChordTime = nextMelTime;
-        syncUI();
+        if (track.seamlessLoop) {
+          // 原声民谣吉他无缝单曲循环：零停顿丝滑接回第 1 小节前奏！
+          melIdx = 0;
+          chordIdx = 0;
+          nextChordTime = nextMelTime;
+        } else {
+          // 其余怀旧口琴曲：停顿 1.6 秒静听白杨树叶沙沙声，然后自动循环下一首
+          trackIndex = (trackIndex + 1) % TRACKS.length;
+          melIdx = 0;
+          chordIdx = 0;
+          nextMelTime += 1.6;
+          nextChordTime = nextMelTime;
+          syncUI();
+        }
         break;
       }
     }
