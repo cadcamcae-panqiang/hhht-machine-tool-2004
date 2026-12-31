@@ -265,7 +265,13 @@ export function createEditorController(api) {
 
     api.saveLocal();
     api.rebuildScene(sel.id);
-    if (!silent) api.showToast('已更新建筑与记忆信息，底部快捷标签已同步');
+    if (!silent) {
+      if (api.isAdminLoggedIn && api.isAdminLoggedIn() && api.syncCloud) {
+        api.syncCloud(false);
+      } else {
+        api.showToast('已本地保存！在上方输入管理员口令登录即可同步到全院线上');
+      }
+    }
   }
 
   document.getElementById('btnApplyEdit').addEventListener('click', () => applyFormToSelected(false));
@@ -506,6 +512,7 @@ export function createEditorController(api) {
   return {
     show(visible) {
       panel.classList.toggle('open', visible);
+      if (visible && api.refreshCloudUI) api.refreshCloudUI();
       if (!visible) clearActionModes();
     },
     isDemolishMode: () => demolishMode,

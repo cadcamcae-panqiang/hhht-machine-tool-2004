@@ -177,9 +177,25 @@
   <!-- 右侧「卫星图校准与老照片编辑器」 -->
   <aside id="editorPanel" aria-label="卫星图校准编辑器">
     <div class="ed-header">
-      <span class="ed-title">✏️ 卫星校准编辑器</span>
+      <span class="ed-title">✏️ 建筑改名与卫星校准</span>
       <button id="closeEditorBtn" class="close-btn" title="关闭编辑面板 (Esc)">×</button>
     </div>
+
+    <!-- 云端全院同步状态栏（管理员登录后，在3D图里改名/写故事直接同步全院，所有人与AI都看得到！） -->
+    <div id="edCloudBox" class="ed-cloud-box">
+      <div id="edCloudGuestRow" class="ed-cloud-row">
+        <div class="ed-cloud-tip">☁️ 管理员登录后，你的改名与故事将<strong>同步到全院线上</strong>（所有人可见）</div>
+        <div class="ed-cloud-login">
+          <input id="edAdminPwd" type="password" placeholder="管理员口令（同留言板）" autocomplete="current-password" />
+          <button type="button" id="btnEdAdminLogin" class="ed-cloud-btn">🔑 登录同步</button>
+        </div>
+      </div>
+      <div id="edCloudAdminRow" class="ed-cloud-admin" style="display:none;">
+        <span id="edCloudStatusText">🛡️ 管理员已连接 · 保存即全院生效</span>
+        <button type="button" id="btnPublishCloud" class="ed-cloud-btn">☁️ 同步全院</button>
+      </div>
+    </div>
+
     <div class="quick-tool-row">
       <button id="btnDemolishMode" class="danger-btn" style="flex:1;">🔨 快速拆除（点哪拆哪）</button>
       <button id="btnUndoEdit" class="small-btn" title="撤销上一步编辑">↩️ 撤销</button>

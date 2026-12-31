@@ -3777,7 +3777,135 @@ function updateStats() {
   }
 }
 
-// 持久化到 localStorage
+// 持久化到 localStorage，并同步按需推至云端
+const ADMIN_TOKEN_KEY = 'hhht_guestbook_admin_token';
+
+function getAdminToken() {
+  return sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
+}
+
+function applyCloudOverrides(baseData, overrides) {
+  const merged = JSON.parse(JSON.stringify(baseData));
+  if (!overrides || typeof overrides !== 'object') return merged;
+  const delSet = new Set(Array.isArray(overrides.deletedIds) ? overrides.deletedIds : []);
+  const map = overrides.buildings && typeof overrides.buildings === 'object' ? overrides.buildings : {};
+
+  merged.buildings = (merged.buildings || []).filter((b) => !delSet.has(b.id));
+  const idxById = new Map(merged.buildings.map((b, i) => [b.id, i]));
+  Object.entries(map).forEach(([id, item]) => {
+    if (!item || typeof item !== 'object') return;
+    if (idxById.has(id)) {
+      merged.buildings[idxById.get(id)] = item;
+    } else {
+      merged.buildings.push(item);
+    }
+  });
+  return merged;
+}
+
+function computeCloudOverrides(baseData, curData) {
+  const baseMap = new Map((baseData.buildings || []).map((b) => [b.id, b]));
+  const curMap = new Map((curData.buildings || []).map((b) => [b.id, b]));
+  const buildings = {};
+  const deletedIds = [];
+
+  for (const [id, curB] of curMap.entries()) {
+    const baseB = baseMap.get(id);
+    if (!baseB || JSON.stringify(baseB) !== JSON.stringify(curB)) {
+      buildings[id] = curB;
+    }
+  }
+  for (const id of baseMap.keys()) {
+    if (!curMap.has(id)) deletedIds.push(id);
+  }
+  return { version: 1, buildings, deletedIds };
+}
+
+function syncEditorCloudUI() {
+  const loggedIn = Boolean(getAdminToken());
+  const guestRow = document.getElementById('edCloudGuestRow');
+  const adminRow = document.getElementById('edCloudAdminRow');
+  if (guestRow) guestRow.style.display = loggedIn ? 'none' : 'block';
+  if (adminRow) adminRow.style.display = loggedIn ? 'flex' : 'none';
+}
+
+async function publishCloudOverrides(silent = false) {
+  const token = getAdminToken();
+  if (!token || !defaultData || !currentData) {
+    if (!silent) showToast('请先在编辑器上方输入管理员口令登录，再同步到全院');
+    return false;
+  }
+  const btn = document.getElementById('btnPublishCloud');
+  if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
+  try {
+    const overrides = computeCloudOverrides(defaultData, currentData);
+    const res = await fetch('/api/community', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ overrides })
+    });
+    const data = await res.json();
+    if (res.status === 401) {
+      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+      syncEditorCloudUI();
+      if (!silent) showToast('管理员登录已过期，请重新输入口令登录');
+      return false;
+    }
+    if (!res.ok || !data.ok) throw new Error(data.error || '同步失败');
+    const st = document.getElementById('edCloudStatusText');
+    if (st) st.textContent = `🛡️ 已同步全院 (${data.changedCount} 处修改 · ${data.updatedAt || '刚刚'})`;
+    if (!silent) showToast(`✅ 已同步到全院线上（共 ${data.changedCount} 处修改），所有访客刷新即可看到！`);
+    return true;
+  } catch (err) {
+    if (!silent) showToast(`云端同步失败：${err.message}`);
+    return false;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '☁️ 同步全院'; }
+  }
+}
+
+const edAdminPwdEl = document.getElementById('edAdminPwd');
+const btnEdAdminLogin = document.getElementById('btnEdAdminLogin');
+const btnPublishCloud = document.getElementById('btnPublishCloud');
+
+async function handleEditorAdminLogin() {
+  if (!edAdminPwdEl) return;
+  const password = edAdminPwdEl.value.trim();
+  if (!password) { showToast('请输入管理员口令'); edAdminPwdEl.focus(); return; }
+  if (btnEdAdminLogin) btnEdAdminLogin.disabled = true;
+  try {
+    const res = await fetch('/api/guestbook/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || '管理员口令错误');
+    sessionStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+    edAdminPwdEl.value = '';
+    syncEditorCloudUI();
+    showToast('管理员登录成功！正在将当前修改同步至全院…');
+    await publishCloudOverrides(false);
+  } catch (err) {
+    showToast(err.message || '口令验证失败');
+    edAdminPwdEl.select();
+  } finally {
+    if (btnEdAdminLogin) btnEdAdminLogin.disabled = false;
+  }
+}
+
+if (btnEdAdminLogin) btnEdAdminLogin.onclick = handleEditorAdminLogin;
+if (edAdminPwdEl) {
+  edAdminPwdEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); handleEditorAdminLogin(); }
+  });
+}
+if (btnPublishCloud) btnPublishCloud.onclick = () => publishCloudOverrides(false);
+syncEditorCloudUI();
+
 function saveLocal() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(currentData));
@@ -3797,6 +3925,9 @@ const editorCtrl = createEditorController({
   getSelectedBuilding,
   clearSelection,
   saveLocal,
+  syncCloud: (silent = false) => publishCloudOverrides(silent),
+  isAdminLoggedIn: () => Boolean(getAdminToken()),
+  refreshCloudUI: syncEditorCloudUI,
   rebuildScene,
   showToast,
   replaceData: (newData) => {
@@ -3806,8 +3937,16 @@ const editorCtrl = createEditorController({
     rebuildScene();
     buildLandmarkBar();
   },
-  resetDefault: () => {
+  resetDefault: async () => {
     localStorage.removeItem(STORAGE_KEY);
+    if (getAdminToken()) {
+      try {
+        await fetch('/api/community', {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${getAdminToken()}` }
+        });
+      } catch {}
+    }
     currentData = JSON.parse(JSON.stringify(defaultData));
     buildGround(currentData);
     rebuildScene();
@@ -4209,15 +4348,38 @@ async function bootstrap() {
   const res = await fetch('./data/community.json');
   defaultData = await res.json();
 
+  // 优先拉取云端已发布的全院建筑名称与故事修改（让所有访客与 AI 都看到管理员最新校准！）
+  let cloudMerged = JSON.parse(JSON.stringify(defaultData));
+  let hasCloudChanges = false;
+  try {
+    const cRes = await fetch('/api/community', { cache: 'no-store' });
+    if (cRes.ok) {
+      const cData = await cRes.json();
+      if (cData && cData.ok && cData.overrides) {
+        const ov = cData.overrides;
+        const cnt = Object.keys(ov.buildings || {}).length + (ov.deletedIds || []).length;
+        if (cnt > 0) {
+          cloudMerged = applyCloudOverrides(defaultData, ov);
+          hasCloudChanges = true;
+        }
+      }
+    }
+  } catch {
+    // 离线或无后端时平滑降级为默认数据
+  }
+
   const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) {
+  if (saved && !hasCloudChanges) {
     try {
       currentData = JSON.parse(saved);
     } catch {
-      currentData = JSON.parse(JSON.stringify(defaultData));
+      currentData = cloudMerged;
     }
   } else {
-    currentData = JSON.parse(JSON.stringify(defaultData));
+    currentData = cloudMerged;
+    if (hasCloudChanges) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(currentData)); } catch {}
+    }
   }
 
   buildGround(currentData);

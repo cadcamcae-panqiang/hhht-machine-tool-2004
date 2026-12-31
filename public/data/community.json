@@ -3590,7 +3590,7 @@
     },
     {
       "id": "b_sw_vertical",
-      "name": "西南角长库房",
+      "name": "工具车间",
       "zone": "西生产区",
       "type": "workshop",
       "u": 0.119,
@@ -3602,10 +3602,15 @@
       "rot": 0,
       "wallColor": "#d9d3c7",
       "roofColor": "#8d9692",
-      "signText": "",
+      "signText": "工具车间",
       "pinLabel": "",
       "showPin": false,
-      "memory": null
+      "memory": {
+        "year": "老厂记忆",
+        "title": "工具车间",
+        "story": "位于生产厂区西南角的工具车间，负责全厂刀具、夹具、量具与工装的加工制造与修磨。",
+        "photo": ""
+      }
     },
     {
       "id": "b_sw_red_corner",
@@ -3647,7 +3652,7 @@
     },
     {
       "id": "b_sc_ws_2",
-      "name": "工具车间",
+      "name": "南区东侧车间",
       "zone": "南生产区",
       "type": "tool_workshop",
       "u": 0.566,
@@ -3659,13 +3664,13 @@
       "rot": 0,
       "wallColor": "#eef0ee",
       "roofColor": "#7a8486",
-      "signText": "工具车间",
+      "signText": "",
       "pinLabel": "",
       "showPin": false,
       "memory": {
         "year": "2009-04-10 实拍",
-        "title": "工具车间：白墙大红铁门、青翠松柏与轰鸣机床",
-        "story": "2009 年 4 月 10 日雨后重访工具车间！车间外是干净的白墙、醒目的大红色铁门和门前笔直的松柏树；推门进去，高挑的工业厂房里整齐排列着一排排绿灰涂装的车床与数控机床，满满都是老机加人的青春记忆。（如实际在厂区其他栋，可在「卫星校准」模式直接点挪位置）",
+        "title": "南区东侧车间",
+        "story": "位于中央主厂房正南东侧的厂区生产车间，欢迎在3D图中点击编辑补充它的真实名称与回忆故事。",
         "photo": "",
         "showBillboard": true
       }
@@ -5732,18 +5737,18 @@
       "id": "lm_tool_ws",
       "name": "工具车间",
       "icon": "🔧",
-      "buildingId": "b_sc_ws_2",
-      "u": 0.566,
-      "v": 0.782,
+      "buildingId": "b_sw_vertical",
+      "u": 0.119,
+      "v": 0.857,
       "cam": [
-        52,
-        34,
-        212
+        -166,
+        38,
+        256
       ],
       "look": [
-        37,
-        5,
-        160
+        -216,
+        4,
+        202
       ]
     },
     {

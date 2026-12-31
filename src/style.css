@@ -856,6 +856,67 @@ input[type="range"] {
   margin-top: 0;
 }
 
+/* 编辑器顶部云端全院同步条 */
+.ed-cloud-box {
+  margin: 8px 0 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: #edf7f2;
+  border: 1px solid rgba(36, 138, 109, 0.28);
+  font-size: 11.5px;
+  color: #1f4f3f;
+}
+
+.ed-cloud-tip {
+  line-height: 1.45;
+  margin-bottom: 6px;
+}
+
+.ed-cloud-login {
+  display: flex;
+  gap: 6px;
+}
+
+.ed-cloud-login input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(36, 138, 109, 0.35);
+  background: #fff;
+  font-size: 12px;
+  outline: none;
+}
+
+.ed-cloud-admin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.ed-cloud-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: none;
+  background: #248a6d;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ed-cloud-btn:hover {
+  background: #1c7058;
+}
+
+.ed-cloud-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .preset-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

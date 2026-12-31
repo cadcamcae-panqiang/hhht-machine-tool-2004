@@ -12,6 +12,7 @@ const PORT = parseInt(process.env.PORT || '8765', 10);
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
 const GUESTBOOK_FILE = path.join(DATA_DIR, 'guestbook.json');
+const OVERRIDES_FILE = path.join(DATA_DIR, 'community_overrides.json');
 
 // 管理员口令（可通过环境变量 ADMIN_PASSWORD 自定义，默认 hhht2004）
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'hhht2004';
@@ -141,8 +142,65 @@ function sanitizeMessageForClient(msg, isAdmin) {
   return base;
 }
 
+function readOverridesLocal() {
+  if (!fs.existsSync(OVERRIDES_FILE)) {
+    return { version: 1, updatedAt: null, buildings: {}, deletedIds: [] };
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(OVERRIDES_FILE, 'utf8'));
+    return {
+      version: 1,
+      updatedAt: parsed.updatedAt || null,
+      buildings: parsed.buildings && typeof parsed.buildings === 'object' ? parsed.buildings : {},
+      deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : []
+    };
+  } catch {
+    return { version: 1, updatedAt: null, buildings: {}, deletedIds: [] };
+  }
+}
+
 async function handleApi(req, res, urlPath) {
   const method = req.method || 'GET';
+
+  // 0) 3D 大院建筑名称/故事云端同步接口 (/api/community)
+  if (urlPath === '/api/community') {
+    if (method === 'GET') {
+      return sendJson(res, 200, { ok: true, overrides: readOverridesLocal() });
+    }
+    if (method === 'PUT') {
+      if (!isValidAdmin(req)) {
+        return sendJson(res, 401, { ok: false, error: '需要管理员登录后才能同步修改到全院线上（口令与留言板一致）' });
+      }
+      try {
+        const body = await readBodyJson(req, 2 * 1024 * 1024);
+        const incoming = body && body.overrides ? body.overrides : body;
+        const next = {
+          version: 1,
+          updatedAt: formatNow(),
+          buildings: incoming && typeof incoming.buildings === 'object' ? incoming.buildings : {},
+          deletedIds: Array.isArray(incoming && incoming.deletedIds) ? incoming.deletedIds.slice(0, 500) : []
+        };
+        if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+        fs.writeFileSync(OVERRIDES_FILE, JSON.stringify(next, null, 2), 'utf8');
+        return sendJson(res, 200, {
+          ok: true,
+          updatedAt: next.updatedAt,
+          changedCount: Object.keys(next.buildings).length,
+          deletedCount: next.deletedIds.length
+        });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message || '保存失败' });
+      }
+    }
+    if (method === 'DELETE') {
+      if (!isValidAdmin(req)) {
+        return sendJson(res, 401, { ok: false, error: '仅管理员可重置云端大院数据' });
+      }
+      if (fs.existsSync(OVERRIDES_FILE)) fs.unlinkSync(OVERRIDES_FILE);
+      return sendJson(res, 200, { ok: true });
+    }
+    return sendJson(res, 405, { ok: false, error: 'Method Not Allowed' });
+  }
 
   // 1) 获取留言列表（游客仅看留言与管理员回答，看不到他人联系方式；公开展示站长联系邮箱）
   if (method === 'GET' && urlPath === '/api/guestbook') {
@@ -321,6 +379,7 @@ const server = http.createServer((req, res) => {
   const lowerUrl = urlPath.toLowerCase();
   if (
     lowerUrl === '/data/guestbook.json' ||
+    lowerUrl === '/data/community_overrides.json' ||
     lowerUrl === '/smtp.local.json' ||
     lowerUrl === '/smtp.example.json' ||
     lowerUrl === '/smtp_mailer.js' ||
