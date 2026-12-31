@@ -15,6 +15,7 @@ import {
   buildCoalTrikePusher,
   buildStreetPedestrian,
   buildRoamerPerson,
+  ROAMER_STYLE_PRESETS,
   buildUgcProp,
   buildHomeMarker,
   uvToWorld,
@@ -178,24 +179,41 @@ const streetLifeState = {
   pedestrians: []
 };
 const auditoriumQueue = [];
-// 全院标注地点自动溜达小人（明黄草帽 + 薄荷青夹克，按真实路网逛遍所有标注建筑与名场面）
+// 全院标注地点多人自动溜达引擎（常驻领队：管理员「潘强」 + 老街坊登录起名派出的自定义溜达小人）
+const ADMIN_ROAMER_ID = 'admin_panqiang';
+const MY_ROAMER_STORAGE_KEY = 'hhht_my_roamer_v1';
+const GUEST_SPAWN_NODES = [
+  'ew_6', 'ew_8', 'school_front', 'al_6_hall', 'ew_5', 'mid_gate_s',
+  'fac_off_s', 'ew_9', 'plaza_e', 'ew_4', 'fac_main_s', 'ew_3'
+];
 const roamerState = {
-  mesh: null,
-  pinEl: null,
-  pos: new THREE.Vector3(),
-  yaw: 0,
-  stops: [],
-  queue: [],
-  currentNodeId: 'ew_7',
-  targetStop: null,
-  nextPreviewStop: null,
-  path: [],
-  pathIdx: 0,
-  mode: 'walk', // 'walk' | 'dwell'
-  dwellTimer: 0,
-  follow: false,
-  speed: 7.4 // 悠闲稳步溜达速度 (m/s)
+  agents: [],      // 第 0 位常驻「管理员 · 潘强」，后续为云端玩家溜达小人
+  stops: [],       // 全院有标注的建筑与名场面打卡清单
+  followedId: null // 当前正在跟拍的小人 id（null 表示未跟拍）
 };
+function loadMyRoamerLocal() {
+  try {
+    const raw = localStorage.getItem(MY_ROAMER_STORAGE_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    return obj && obj.id && obj.editToken ? obj : null;
+  } catch {
+    return null;
+  }
+}
+function saveMyRoamerLocal(obj) {
+  try {
+    if (!obj) localStorage.removeItem(MY_ROAMER_STORAGE_KEY);
+    else localStorage.setItem(MY_ROAMER_STORAGE_KEY, JSON.stringify(obj));
+  } catch {}
+}
+function escapeRoamerHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 // 漫步玩家小人
 const walker = {
   mesh: null,
@@ -2595,270 +2613,614 @@ function collectRoamerStops(W) {
   return stops;
 }
 
-function refillRoamerQueue() {
+function refillRoamerQueueFor(agent) {
   const arr = [...roamerState.stops];
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
-  // 避免连续两次抽到刚刚逛过的同一个标注点
-  if (roamerState.targetStop && arr.length > 1 && arr[0].id === roamerState.targetStop.id) {
+  if (agent.targetStop && arr.length > 1 && arr[0].id === agent.targetStop.id) {
     arr.push(arr.shift());
   }
-  roamerState.queue = arr;
+  agent.queue = arr;
+}
+
+function getRoamerById(id) {
+  return roamerState.agents.find((a) => a.id === id) || null;
 }
 
 function refreshRoamerStops() {
-  if (!currentData || !roamerState.mesh) return;
+  if (!currentData || !roamerState.agents.length) return;
   const W = currentData.meta.worldSize || 600;
   roamerState.stops = collectRoamerStops(W);
-  // 若当前正在前往的建筑已改名，同步刷新提示文案
-  if (roamerState.targetStop) {
-    const updated = roamerState.stops.find((s) => s.id === roamerState.targetStop.id);
-    if (updated) roamerState.targetStop.label = updated.label;
-  }
-  refillRoamerQueue();
+  roamerState.agents.forEach((agent) => {
+    if (agent.targetStop) {
+      const updated = roamerState.stops.find((s) => s.id === agent.targetStop.id);
+      if (updated) agent.targetStop.label = updated.label;
+    }
+    refillRoamerQueueFor(agent);
+    updateRoamerPinEl(agent);
+  });
   updateRoamerHudText();
 }
 
-function planNextRoamerTrip() {
-  if (!roamerState.stops.length) return;
-  if (!roamerState.queue.length) refillRoamerQueue();
-  const nextStop = roamerState.queue.shift();
-  if (!roamerState.queue.length) refillRoamerQueue();
-  roamerState.nextPreviewStop = roamerState.queue[0] || null;
+function planNextRoamerTripFor(agent) {
+  if (!agent || !roamerState.stops.length) return;
+  if (!agent.queue.length) refillRoamerQueueFor(agent);
+  const nextStop = agent.queue.shift();
+  if (!agent.queue.length) refillRoamerQueueFor(agent);
+  agent.nextPreviewStop = agent.queue[0] || null;
 
   const W = currentData.meta.worldSize || 600;
-  const curUV = worldToUV(roamerState.pos.x, roamerState.pos.z, W);
-  const startNode = roamerState.currentNodeId || findNearestRoamerNode(curUV.u, curUV.v);
+  const curUV = worldToUV(agent.pos.x, agent.pos.z, W);
+  const startNode = agent.currentNodeId || findNearestRoamerNode(curUV.u, curUV.v);
   const nodeIds = findRoamerNodePath(startNode, nextStop.nodeId);
 
   const pts = [];
   nodeIds.forEach((nid, idx) => {
     const uv = ROAMER_GRAPH_NODES[nid];
     if (!uv) return;
-    // 跳过离当前位置极近的起点节点，保证拐弯平滑
     const wp = uvToWorld(uv.u, uv.v, W);
-    if (idx === 0 && Math.hypot(wp.x - roamerState.pos.x, wp.z - roamerState.pos.z) < 2.2) return;
+    if (idx === 0 && Math.hypot(wp.x - agent.pos.x, wp.z - agent.pos.z) < 2.2) return;
     pts.push({ x: wp.x, z: wp.z, nodeId: nid });
   });
   if (pts.length === 0) {
     pts.push({ x: nextStop.standPos.x, z: nextStop.standPos.z, nodeId: nextStop.nodeId });
   }
 
-  roamerState.targetStop = nextStop;
-  roamerState.path = pts;
-  roamerState.pathIdx = 0;
-  roamerState.mode = 'walk';
-  updateRoamerHudText();
+  agent.targetStop = nextStop;
+  agent.path = pts;
+  agent.pathIdx = 0;
+  agent.mode = 'walk';
+  updateRoamerPinEl(agent);
+  if (roamerState.followedId === agent.id) updateRoamerHudText();
+}
+
+function updateRoamerPinEl(agent) {
+  if (!agent || !agent.pinEl) return;
+  const stopName = agent.targetStop ? agent.targetStop.label : '大院街区';
+  const verb = agent.mode === 'dwell' ? '正在' : '前往';
+  const safeName = escapeRoamerHtml(agent.name);
+  const safeStop = escapeRoamerHtml(stopName);
+  const isFollowed = roamerState.followedId === agent.id;
+
+  agent.pinEl.className = `roamer-pin ${agent.isAdmin ? 'is-admin' : (agent.isMine ? 'is-mine' : 'is-guest')}${isFollowed ? ' is-followed' : ''}`;
+  if (agent.isAdmin) {
+    agent.pinEl.innerHTML = `<span class="roamer-role-tag">⭐ 管理员</span><span>${safeName} · ${verb}：${safeStop}</span>`;
+  } else if (agent.isMine) {
+    agent.pinEl.innerHTML = `<span class="roamer-role-tag">✨ 我</span><span>${safeName} · ${verb}：${safeStop}</span>`;
+  } else {
+    agent.pinEl.innerHTML = `<span class="roamer-role-tag">🚶 老街坊</span><span>${safeName} · ${verb}：${safeStop}</span>`;
+  }
 }
 
 function updateRoamerHudText() {
+  roamerState.agents.forEach(updateRoamerPinEl);
   const hud = document.getElementById('roamerHud');
-  const stopName = roamerState.targetStop ? roamerState.targetStop.label : '大院街区';
-  const nextName = roamerState.nextPreviewStop ? roamerState.nextPreviewStop.label : '下一处标注地标';
-
-  if (roamerState.pinEl) {
-    const txt = roamerState.mode === 'dwell' ? `📍 正在溜达：${stopName}` : `🚶 前往：${stopName}`;
-    roamerState.pinEl.innerHTML = `<span class="roamer-dot"></span><span>${txt}</span>`;
-  }
-
   if (!hud) return;
-  if (!roamerState.follow) {
+
+  const target = roamerState.followedId ? getRoamerById(roamerState.followedId) : null;
+  if (!target) {
     hud.style.display = 'none';
     return;
   }
+
   hud.style.display = 'flex';
-  const actionTxt = roamerState.mode === 'dwell'
-    ? `正在参观 <strong>「${stopName}」</strong> · 下一站 ${nextName}`
-    : `正在溜达前往 <strong>「${stopName}」</strong>`;
+  const stopName = escapeRoamerHtml(target.targetStop ? target.targetStop.label : '大院街区');
+  const nextName = escapeRoamerHtml(target.nextPreviewStop ? target.nextPreviewStop.label : '下一处地标');
+  const whoLabel = target.isAdmin
+    ? `⭐ 管理员 · ${escapeRoamerHtml(target.name)}`
+    : (target.isMine ? `✨ 我的小人 · ${escapeRoamerHtml(target.name)}` : `🚶 老街坊 · ${escapeRoamerHtml(target.name)}`);
+  const actionTxt = target.mode === 'dwell'
+    ? `<strong>${whoLabel}</strong> 正在参观「${stopName}」· 下一站 ${nextName}`
+    : `<strong>${whoLabel}</strong> 正前往「${stopName}」`;
+
+  const myLocal = loadMyRoamerLocal();
+  const myBtnHtml = myLocal
+    ? `<button id="btnRoamerOpenMine" class="roamer-hud-btn accent" title="修改我的小人名字/装扮或退出溜达">✏️ 我的小人</button>`
+    : `<button id="btnRoamerOpenMine" class="roamer-hud-btn accent" title="起个名字，派自己的小人进大院溜达">✨ 我也来溜达</button>`;
+  const switchBtnHtml = roamerState.agents.length > 1
+    ? `<button id="btnRoamerSwitch" class="roamer-hud-btn" title="切换跟拍大院里的下一位小人">🔄 换一位 (${roamerState.agents.length})</button>`
+    : '';
+
   hud.innerHTML = `
-    <span>🚶 ${actionTxt}</span>
-    <button id="btnRoamerNext" class="roamer-hud-btn" title="立刻前往下一个标注地点">⏭️ 去下一站</button>
-    <button id="btnRoamerStop" class="roamer-hud-btn stop" title="停止跟拍小人">✕ 退出跟拍</button>
+    <span>${actionTxt}</span>
+    <button id="btnRoamerNext" class="roamer-hud-btn" title="让TA立刻前往下一个标注地点">⏭️ 去下一站</button>
+    ${switchBtnHtml}
+    ${myBtnHtml}
+    <button id="btnRoamerStop" class="roamer-hud-btn stop" title="退出跟拍视角">✕ 退出</button>
   `;
   const btnNext = document.getElementById('btnRoamerNext');
+  const btnSwitch = document.getElementById('btnRoamerSwitch');
+  const btnMine = document.getElementById('btnRoamerOpenMine');
   const btnStop = document.getElementById('btnRoamerStop');
-  if (btnNext) btnNext.onclick = () => { planNextRoamerTrip(); };
+  if (btnNext) btnNext.onclick = () => { planNextRoamerTripFor(target); };
+  if (btnSwitch) {
+    btnSwitch.onclick = () => {
+      const idx = roamerState.agents.findIndex((a) => a.id === target.id);
+      const nextAgent = roamerState.agents[(idx + 1) % roamerState.agents.length];
+      if (nextAgent) startFollowRoamer(nextAgent.id);
+    };
+  }
+  if (btnMine) btnMine.onclick = () => { openRoamerLoginModal(); };
   if (btnStop) btnStop.onclick = () => { stopFollowRoamer(); };
 }
 
-function startFollowRoamer() {
-  if (!roamerState.mesh) return;
+function startFollowRoamer(targetId = ADMIN_ROAMER_ID) {
+  const agent = getRoamerById(targetId) || roamerState.agents[0];
+  if (!agent || !agent.mesh) return;
   if (currentMode !== 'orbit') {
     setMode('orbit');
   }
   clearSelection();
-  roamerState.follow = true;
-  setActiveLandmarkBtn('lm_roamer');
-  const p = roamerState.pos;
-  // 平滑飞到小人斜后上方舒适近景，随后由每帧位移增量持续柔和跟拍
+  roamerState.followedId = agent.id;
+  setActiveLandmarkBtn(agent.isMine ? 'lm_my_roamer' : 'lm_roamer');
+  const p = agent.pos;
   flyTo([p.x + 24, 24, p.z + 30], [p.x, 1.8, p.z]);
   updateRoamerHudText();
-  showToast('已开始跟着小人溜达！可随时滚轮缩放或中键旋转查看四周');
+  const title = agent.isAdmin ? `管理员 · ${agent.name}` : agent.name;
+  showToast(`已开始跟着「${title}」溜达！可随时滚轮缩放或中键旋转查看四周`);
 }
 
 function stopFollowRoamer(silent = false) {
-  if (!roamerState.follow) return;
-  roamerState.follow = false;
-  if (activeLandmarkId === 'lm_roamer') {
+  if (!roamerState.followedId) return;
+  roamerState.followedId = null;
+  if (activeLandmarkId === 'lm_roamer' || activeLandmarkId === 'lm_my_roamer') {
     setActiveLandmarkBtn('');
   }
   updateRoamerHudText();
-  if (!silent) showToast('已退出跟拍，小人会继续在大院各标注地点自由溜达');
+  if (!silent) showToast('已退出跟拍，大家会继续在大院里自由溜达');
+}
+
+function createRoamerAgentInstance({ id, name, style, isAdmin = false, isMine = false, spawnNodeId = 'ew_7', W }) {
+  const mesh = buildRoamerPerson(isAdmin ? 'admin' : style);
+  agentGroup.add(mesh);
+
+  const nodeUV = ROAMER_GRAPH_NODES[spawnNodeId] || ROAMER_GRAPH_NODES.ew_7;
+  const startPt = uvToWorld(nodeUV.u, nodeUV.v, W);
+  const pos = new THREE.Vector3(startPt.x, 0, startPt.z);
+  mesh.position.copy(pos);
+
+  const pinEl = document.createElement('button');
+  pinEl.className = 'roamer-pin';
+  pinEl.title = isAdmin ? '点击跟着管理员「潘强」逛大院' : `点击跟着「${name}」逛大院`;
+  pinEl.onclick = (e) => {
+    e.stopPropagation();
+    startFollowRoamer(id);
+  };
+  document.body.appendChild(pinEl);
+
+  const agent = {
+    id,
+    name,
+    style: isAdmin ? 'admin' : style,
+    isAdmin,
+    isMine,
+    mesh,
+    pinEl,
+    pos,
+    yaw: 0,
+    queue: [],
+    currentNodeId: spawnNodeId,
+    targetStop: null,
+    nextPreviewStop: null,
+    path: [],
+    pathIdx: 0,
+    mode: 'walk',
+    dwellTimer: 0,
+    speed: isAdmin ? 7.4 : (6.3 + Math.random() * 1.4),
+    animPhase: Math.random() * Math.PI * 2
+  };
+
+  refillRoamerQueueFor(agent);
+  if (isAdmin) {
+    const firstIdx = agent.queue.findIndex((s) => s.id === 'b_red_auditorium' || s.id === 'b_primary_school');
+    if (firstIdx > 0) {
+      const [first] = agent.queue.splice(firstIdx, 1);
+      agent.queue.unshift(first);
+    }
+  }
+  planNextRoamerTripFor(agent);
+  return agent;
+}
+
+function disposeRoamerAgent(agent) {
+  if (!agent) return;
+  if (agent.mesh && agent.mesh.parent) agent.mesh.parent.remove(agent.mesh);
+  if (agent.pinEl && agent.pinEl.parentNode) agent.pinEl.parentNode.removeChild(agent.pinEl);
 }
 
 function initRoamer(W) {
-  if (roamerState.pinEl && roamerState.pinEl.parentNode) {
-    roamerState.pinEl.parentNode.removeChild(roamerState.pinEl);
-  }
-  const mesh = buildRoamerPerson();
-  agentGroup.add(mesh);
-  roamerState.mesh = mesh;
-
-  // 初始出生在生活区中轴路与东西主街交口（离大礼堂、学校、厂中门都很近）
-  const startUV = ROAMER_GRAPH_NODES.ew_7;
-  const startPt = uvToWorld(startUV.u, startUV.v, W);
-  roamerState.pos.set(startPt.x, 0, startPt.z);
-  roamerState.currentNodeId = 'ew_7';
-  mesh.position.copy(roamerState.pos);
-
-  // 创建头顶轻巧实时状态气泡（点击即可一键跟拍）
-  const pinEl = document.createElement('button');
-  pinEl.className = 'roamer-pin';
-  pinEl.title = '点击跟着这位小人逛大院所有标注地点';
-  pinEl.onclick = (e) => {
-    e.stopPropagation();
-    startFollowRoamer();
-  };
-  document.body.appendChild(pinEl);
-  roamerState.pinEl = pinEl;
-
+  roamerState.agents.forEach(disposeRoamerAgent);
+  roamerState.agents = [];
   roamerState.stops = collectRoamerStops(W);
-  refillRoamerQueue();
-  // 首站优先选一处代表性热门地标（大礼堂 / 子弟小学 / 厂门传达室），开局马上精彩出发！
-  const firstIdx = roamerState.queue.findIndex((s) => s.id === 'b_red_auditorium' || s.id === 'b_primary_school');
-  if (firstIdx > 0) {
-    const [first] = roamerState.queue.splice(firstIdx, 1);
-    roamerState.queue.unshift(first);
+
+  // 第 0 位常驻主角：管理员 · 潘强（明黄小草帽 + 薄荷青夹克）
+  const panqiang = createRoamerAgentInstance({
+    id: ADMIN_ROAMER_ID,
+    name: '潘强',
+    style: 'admin',
+    isAdmin: true,
+    isMine: false,
+    spawnNodeId: 'ew_7',
+    W
+  });
+  roamerState.agents.push(panqiang);
+
+  // 若已拉取过云端访客溜达小人，立即同步恢复
+  if (latestUgcData && Array.isArray(latestUgcData.roamers)) {
+    syncGuestRoamers(latestUgcData.roamers);
   }
-  planNextRoamerTrip();
+}
+
+function syncGuestRoamers(cloudList = []) {
+  if (!currentData) return;
+  const W = currentData.meta.worldSize || 600;
+  const visibleGuests = (Array.isArray(cloudList) ? cloudList : [])
+    .filter((r) => r && !r.hidden)
+    .slice(0, 20);
+
+  // 校验本机保存的小人是否仍有效（若已被管理员删除，自动退出本地登录态）
+  let myLocal = loadMyRoamerLocal();
+  if (myLocal && !visibleGuests.some((r) => r.id === myLocal.id)) {
+    // 若管理员仅屏蔽或已删除，重新同步本地态
+    const existsEvenHidden = (Array.isArray(cloudList) ? cloudList : []).some((r) => r && r.id === myLocal.id);
+    if (!existsEvenHidden) {
+      saveMyRoamerLocal(null);
+      myLocal = null;
+    }
+  }
+  const myId = myLocal ? myLocal.id : null;
+
+  const incomingIds = new Set(visibleGuests.map((r) => r.id));
+
+  // 1) 移除云端已退出/被删除/被屏蔽的访客小人（永远保留管理员潘强）
+  const kept = [];
+  roamerState.agents.forEach((agent) => {
+    if (agent.isAdmin || incomingIds.has(agent.id)) {
+      kept.push(agent);
+    } else {
+      if (roamerState.followedId === agent.id) {
+        roamerState.followedId = null;
+      }
+      disposeRoamerAgent(agent);
+    }
+  });
+  roamerState.agents = kept;
+
+  // 2) 更新已有访客小人（改名/换装）或新增访客小人
+  visibleGuests.forEach((r, idx) => {
+    const isMine = Boolean(myId && r.id === myId);
+    if (isMine && myLocal && (myLocal.name !== r.name || myLocal.style !== r.style)) {
+      saveMyRoamerLocal({ ...myLocal, name: r.name, style: r.style });
+    }
+    const existing = roamerState.agents.find((a) => a.id === r.id);
+    if (existing) {
+      existing.name = r.name;
+      existing.isMine = isMine;
+      if (existing.style !== r.style) {
+        existing.style = r.style;
+        const oldPos = existing.pos.clone();
+        const oldYaw = existing.yaw;
+        if (existing.mesh && existing.mesh.parent) existing.mesh.parent.remove(existing.mesh);
+        const newMesh = buildRoamerPerson(r.style);
+        newMesh.position.copy(oldPos);
+        newMesh.rotation.y = oldYaw;
+        agentGroup.add(newMesh);
+        existing.mesh = newMesh;
+      }
+      updateRoamerPinEl(existing);
+    } else {
+      const spawnNodeId = GUEST_SPAWN_NODES[idx % GUEST_SPAWN_NODES.length];
+      const agent = createRoamerAgentInstance({
+        id: r.id,
+        name: r.name,
+        style: r.style,
+        isAdmin: false,
+        isMine,
+        spawnNodeId,
+        W
+      });
+      roamerState.agents.push(agent);
+    }
+  });
+
+  buildLandmarkBar();
+  updateRoamerHudText();
+  updateStats();
 }
 
 function updateRoamer(dt, elapsed) {
-  const m = roamerState.mesh;
-  if (!m) return;
-  const u = m.userData;
-  const prevX = roamerState.pos.x;
-  const prevZ = roamerState.pos.z;
-
   const lerpAngle = (a, b, t) => {
     let diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     return a + diff * Math.min(1, t);
   };
 
-  if (roamerState.mode === 'walk') {
-    const wp = roamerState.path[roamerState.pathIdx];
-    if (!wp) {
-      roamerState.mode = 'dwell';
-      roamerState.dwellTimer = 3.6 + Math.random() * 1.4;
-      updateRoamerHudText();
-    } else {
-      const dx = wp.x - roamerState.pos.x;
-      const dz = wp.z - roamerState.pos.z;
-      const dist = Math.hypot(dx, dz);
-      const step = roamerState.speed * dt;
-      if (dist <= step + 0.35) {
-        roamerState.pos.x = wp.x;
-        roamerState.pos.z = wp.z;
-        if (wp.nodeId) roamerState.currentNodeId = wp.nodeId;
-        roamerState.pathIdx++;
-        if (roamerState.pathIdx >= roamerState.path.length) {
-          roamerState.mode = 'dwell';
-          roamerState.dwellTimer = 3.8 + Math.random() * 1.4;
-          updateRoamerHudText();
-        }
-      } else {
-        roamerState.pos.x += (dx / dist) * step;
-        roamerState.pos.z += (dz / dist) * step;
-        const targetYaw = Math.atan2(dx, dz);
-        roamerState.yaw = lerpAngle(roamerState.yaw, targetYaw, dt * 8);
-      }
+  for (const agent of roamerState.agents) {
+    const m = agent.mesh;
+    if (!m) continue;
+    const u = m.userData;
+    const prevX = agent.pos.x;
+    const prevZ = agent.pos.z;
+    const phase = elapsed + (agent.animPhase || 0);
 
-      // 悠闲步行摆臂迈步 + 轻微颠步动画
-      const stride = Math.sin(elapsed * 7.2);
+    if (agent.mode === 'walk') {
+      const wp = agent.path[agent.pathIdx];
+      if (!wp) {
+        agent.mode = 'dwell';
+        agent.dwellTimer = 3.6 + Math.random() * 1.4;
+        updateRoamerPinEl(agent);
+        if (roamerState.followedId === agent.id) updateRoamerHudText();
+      } else {
+        const dx = wp.x - agent.pos.x;
+        const dz = wp.z - agent.pos.z;
+        const dist = Math.hypot(dx, dz);
+        const step = agent.speed * dt;
+        if (dist <= step + 0.35) {
+          agent.pos.x = wp.x;
+          agent.pos.z = wp.z;
+          if (wp.nodeId) agent.currentNodeId = wp.nodeId;
+          agent.pathIdx++;
+          if (agent.pathIdx >= agent.path.length) {
+            agent.mode = 'dwell';
+            agent.dwellTimer = 3.8 + Math.random() * 1.4;
+            updateRoamerPinEl(agent);
+            if (roamerState.followedId === agent.id) updateRoamerHudText();
+          }
+        } else {
+          agent.pos.x += (dx / dist) * step;
+          agent.pos.z += (dz / dist) * step;
+          const targetYaw = Math.atan2(dx, dz);
+          agent.yaw = lerpAngle(agent.yaw, targetYaw, dt * 8);
+        }
+
+        const stride = Math.sin(phase * 7.2);
+        if (u.legL && u.legR) {
+          u.legL.rotation.x = stride * 0.52;
+          u.legR.rotation.x = -stride * 0.52;
+        }
+        if (u.armL && u.armR) {
+          u.armL.rotation.x = -stride * 0.42;
+          u.armR.rotation.x = stride * 0.42;
+          u.armR.rotation.z = 0;
+        }
+        if (u.headGroup) {
+          u.headGroup.rotation.y = Math.sin(phase * 1.6) * 0.14;
+        }
+        if (u.root) {
+          u.root.position.y = Math.abs(stride) * 0.08;
+        }
+      }
+    } else {
+      agent.dwellTimer -= dt;
+      if (agent.targetStop && agent.targetStop.lookPos) {
+        const lx = agent.targetStop.lookPos.x - agent.pos.x;
+        const lz = agent.targetStop.lookPos.z - agent.pos.z;
+        if (Math.hypot(lx, lz) > 0.5) {
+          agent.yaw = lerpAngle(agent.yaw, Math.atan2(lx, lz), dt * 5);
+        }
+      }
       if (u.legL && u.legR) {
-        u.legL.rotation.x = stride * 0.52;
-        u.legR.rotation.x = -stride * 0.52;
+        u.legL.rotation.x *= 0.85;
+        u.legR.rotation.x *= 0.85;
       }
       if (u.armL && u.armR) {
-        u.armL.rotation.x = -stride * 0.42;
-        u.armR.rotation.x = stride * 0.42;
-        u.armR.rotation.z = 0;
+        u.armL.rotation.x *= 0.85;
+        const admireWave = Math.max(0, Math.sin(phase * 1.8));
+        u.armR.rotation.x = -0.35 - admireWave * 0.55;
       }
       if (u.headGroup) {
-        u.headGroup.rotation.y = Math.sin(elapsed * 1.6) * 0.14;
+        u.headGroup.rotation.y = Math.sin(phase * 2.1) * 0.42;
       }
       if (u.root) {
-        u.root.position.y = Math.abs(stride) * 0.08;
+        u.root.position.y = Math.sin(phase * 2.5) * 0.025;
+      }
+      if (agent.dwellTimer <= 0) {
+        planNextRoamerTripFor(agent);
       }
     }
+
+    m.position.copy(agent.pos);
+    m.rotation.y = agent.yaw;
+
+    if (u.ring) {
+      const pulse = 1 + Math.sin(phase * 3.4) * 0.10;
+      u.ring.scale.setScalar(pulse);
+    }
+
+    // 跟拍模式：将当前跟拍小人的位移同步叠加到相机与目标点
+    if (roamerState.followedId === agent.id && currentMode === 'orbit') {
+      const moveDx = agent.pos.x - prevX;
+      const moveDz = agent.pos.z - prevZ;
+      if (camAnim) {
+        camAnim.endPos.x += moveDx;
+        camAnim.endPos.z += moveDz;
+        camAnim.endLook.x += moveDx;
+        camAnim.endLook.z += moveDz;
+      } else {
+        camera.position.x += moveDx;
+        camera.position.z += moveDz;
+        controls.target.x += moveDx;
+        controls.target.z += moveDz;
+      }
+    }
+  }
+}
+
+// -------------------------------------------------------------------------
+// 老街坊登录起名派小人进院溜达弹窗（创建 / 改名换装 / 退出溜达）
+// -------------------------------------------------------------------------
+const roamerModalOverlay = document.getElementById('roamerLoginOverlay');
+const closeRoamerModalBtn = document.getElementById('closeRoamerModalBtn');
+const roamerModalTitle = document.getElementById('roamerModalTitle');
+const roamerModalSub = document.getElementById('roamerModalSub');
+const roamerNameInput = document.getElementById('roamerNameInput');
+const roamerStyleGrid = document.getElementById('roamerStyleGrid');
+const btnRoamerSave = document.getElementById('btnRoamerSave');
+const btnRoamerFollowMine = document.getElementById('btnRoamerFollowMine');
+const btnRoamerLeave = document.getElementById('btnRoamerLeave');
+const GUEST_STYLE_KEYS = ['blue', 'red', 'orange', 'purple', 'khaki', 'green'];
+let selectedRoamerStyle = 'blue';
+let roamerModalBusy = false;
+
+function renderRoamerStyleGrid() {
+  if (!roamerStyleGrid) return;
+  roamerStyleGrid.innerHTML = GUEST_STYLE_KEYS.map((key) => {
+    const st = ROAMER_STYLE_PRESETS[key];
+    return `
+      <button type="button" class="roamer-style-chip ${key === selectedRoamerStyle ? 'active' : ''}" data-rstyle="${key}">
+        <span class="roamer-style-swatch" style="background:${st.badgeBg}"></span>
+        <span>${st.label}</span>
+      </button>
+    `;
+  }).join('');
+}
+
+function openRoamerLoginModal() {
+  if (!roamerModalOverlay) return;
+  const myLocal = loadMyRoamerLocal();
+  if (myLocal) {
+    if (roamerModalTitle) roamerModalTitle.textContent = `🚶 我的小人「${myLocal.name}」正在大院溜达`;
+    if (roamerModalSub) roamerModalSub.textContent = '你可以随时给自己的小人改名、换装扮，或退出溜达让TA回家休息';
+    if (roamerNameInput) roamerNameInput.value = myLocal.name || '';
+    selectedRoamerStyle = GUEST_STYLE_KEYS.includes(myLocal.style) ? myLocal.style : 'blue';
+    if (btnRoamerSave) btnRoamerSave.textContent = '💾 保存修改';
+    if (btnRoamerFollowMine) btnRoamerFollowMine.style.display = 'inline-flex';
+    if (btnRoamerLeave) btnRoamerLeave.style.display = 'inline-flex';
   } else {
-    // 抵达标注地点：面向该建筑驻足欣赏、左右张望、轻抬手打卡
-    roamerState.dwellTimer -= dt;
-    if (roamerState.targetStop && roamerState.targetStop.lookPos) {
-      const lx = roamerState.targetStop.lookPos.x - roamerState.pos.x;
-      const lz = roamerState.targetStop.lookPos.z - roamerState.pos.z;
-      if (Math.hypot(lx, lz) > 0.5) {
-        roamerState.yaw = lerpAngle(roamerState.yaw, Math.atan2(lx, lz), dt * 5);
+    if (roamerModalTitle) roamerModalTitle.textContent = '🚶 报到入园 · 起个名字去溜达';
+    if (roamerModalSub) roamerModalSub.textContent = '起个名字登录后，大院里就会多出一个属于你的小人到处串门溜达';
+    if (roamerNameInput) {
+      const homeName = document.getElementById('ugcHomeName');
+      roamerNameInput.value = (homeName && homeName.value.trim()) ? homeName.value.trim().slice(0, 12) : '';
+    }
+    selectedRoamerStyle = GUEST_STYLE_KEYS[Math.floor(Math.random() * GUEST_STYLE_KEYS.length)];
+    if (btnRoamerSave) btnRoamerSave.textContent = '🚶 登录并出发溜达';
+    if (btnRoamerFollowMine) btnRoamerFollowMine.style.display = 'none';
+    if (btnRoamerLeave) btnRoamerLeave.style.display = 'none';
+  }
+  renderRoamerStyleGrid();
+  roamerModalOverlay.classList.add('open');
+  setTimeout(() => { if (roamerNameInput) roamerNameInput.focus(); }, 60);
+}
+
+function closeRoamerLoginModal() {
+  if (roamerModalOverlay) roamerModalOverlay.classList.remove('open');
+}
+
+if (roamerStyleGrid) {
+  roamerStyleGrid.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-rstyle]');
+    if (!btn) return;
+    selectedRoamerStyle = btn.getAttribute('data-rstyle');
+    renderRoamerStyleGrid();
+  });
+}
+if (closeRoamerModalBtn) closeRoamerModalBtn.onclick = closeRoamerLoginModal;
+if (roamerModalOverlay) {
+  roamerModalOverlay.addEventListener('click', (e) => {
+    if (e.target === roamerModalOverlay) closeRoamerLoginModal();
+  });
+}
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && roamerModalOverlay && roamerModalOverlay.classList.contains('open')) {
+    closeRoamerLoginModal();
+  }
+});
+
+if (btnRoamerFollowMine) {
+  btnRoamerFollowMine.onclick = () => {
+    const myLocal = loadMyRoamerLocal();
+    closeRoamerLoginModal();
+    if (myLocal) startFollowRoamer(myLocal.id);
+  };
+}
+
+if (btnRoamerSave) {
+  btnRoamerSave.onclick = async () => {
+    if (roamerModalBusy) return;
+    const name = roamerNameInput ? roamerNameInput.value.trim() : '';
+    if (name.length < 1 || name.length > 12) {
+      showToast('请给自己起个名字（1~12个字）');
+      if (roamerNameInput) roamerNameInput.focus();
+      return;
+    }
+    const myLocal = loadMyRoamerLocal();
+    roamerModalBusy = true;
+    btnRoamerSave.disabled = true;
+    try {
+      if (myLocal) {
+        const res = await fetch(`/api/ugc/roamer/${encodeURIComponent(myLocal.id)}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Owner-Token': myLocal.editToken
+          },
+          body: JSON.stringify({ name, style: selectedRoamerStyle })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '修改失败');
+        saveMyRoamerLocal({ ...myLocal, name: data.item.name, style: data.item.style });
+        await ugcCtrl.reload(true);
+        closeRoamerLoginModal();
+        startFollowRoamer(myLocal.id);
+        showToast(`已更新你的溜达小人「${data.item.name}」！`);
+      } else {
+        const res = await fetch('/api/ugc/roamer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, style: selectedRoamerStyle })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '入园失败');
+        saveMyRoamerLocal({
+          id: data.item.id,
+          name: data.item.name,
+          style: data.item.style,
+          editToken: data.editToken
+        });
+        await ugcCtrl.reload(true);
+        closeRoamerLoginModal();
+        startFollowRoamer(data.item.id);
+        showToast(`欢迎「${data.item.name}」进院！你的专属小人已经出发溜达啦`);
       }
+    } catch (err) {
+      showToast(`操作失败：${err.message}`);
+    } finally {
+      roamerModalBusy = false;
+      btnRoamerSave.disabled = false;
     }
-    if (u.legL && u.legR) {
-      u.legL.rotation.x *= 0.85;
-      u.legR.rotation.x *= 0.85;
-    }
-    if (u.armL && u.armR) {
-      u.armL.rotation.x *= 0.85;
-      // 偶尔轻抬右手指向建筑打卡欣赏
-      const admireWave = Math.max(0, Math.sin(elapsed * 1.8));
-      u.armR.rotation.x = -0.35 - admireWave * 0.55;
-    }
-    if (u.headGroup) {
-      u.headGroup.rotation.y = Math.sin(elapsed * 2.1) * 0.42;
-    }
-    if (u.root) {
-      u.root.position.y = Math.sin(elapsed * 2.5) * 0.025;
-    }
-    if (roamerState.dwellTimer <= 0) {
-      planNextRoamerTrip();
-    }
-  }
+  };
+}
 
-  m.position.copy(roamerState.pos);
-  m.rotation.y = roamerState.yaw;
-
-  // 脚底定位光圈呼吸感
-  if (u.ring) {
-    const pulse = 1 + Math.sin(elapsed * 3.4) * 0.10;
-    u.ring.scale.setScalar(pulse);
-  }
-
-  // 跟拍模式：将本帧小人位移同步叠加到相机与目标点（保留用户自由旋转/滚轮缩放操控！）
-  if (roamerState.follow && currentMode === 'orbit') {
-    const moveDx = roamerState.pos.x - prevX;
-    const moveDz = roamerState.pos.z - prevZ;
-    if (camAnim) {
-      camAnim.endPos.x += moveDx;
-      camAnim.endPos.z += moveDz;
-      camAnim.endLook.x += moveDx;
-      camAnim.endLook.z += moveDz;
-    } else {
-      camera.position.x += moveDx;
-      camera.position.z += moveDz;
-      controls.target.x += moveDx;
-      controls.target.z += moveDz;
+if (btnRoamerLeave) {
+  btnRoamerLeave.onclick = async () => {
+    const myLocal = loadMyRoamerLocal();
+    if (!myLocal || roamerModalBusy) return;
+    if (!window.confirm(`确认让你的小人「${myLocal.name}」退出大院溜达吗？`)) return;
+    roamerModalBusy = true;
+    btnRoamerLeave.disabled = true;
+    try {
+      const res = await fetch(`/api/ugc/roamer/${encodeURIComponent(myLocal.id)}`, {
+        method: 'DELETE',
+        headers: { 'X-Owner-Token': myLocal.editToken }
+      });
+      if (res.status !== 404) {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.error || '退出失败');
+      }
+      saveMyRoamerLocal(null);
+      if (roamerState.followedId === myLocal.id) stopFollowRoamer(true);
+      await ugcCtrl.reload(true);
+      closeRoamerLoginModal();
+      showToast(`「${myLocal.name}」已回家休息，欢迎随时再来大院溜达！`);
+    } catch (err) {
+      showToast(`退出失败：${err.message}`);
+    } finally {
+      roamerModalBusy = false;
+      btnRoamerLeave.disabled = false;
     }
-  }
+  };
 }
 
 // 飘雪粒子系统（冬日初雪模式启用）
@@ -3080,6 +3442,9 @@ function rebuildUgcScene(ugcData) {
     });
   });
 
+  // 3) 同步云端老街坊自定义溜达小人
+  syncGuestRoamers(latestUgcData.roamers || []);
+
   applySeason(currentSeason, true);
   updateStats();
 }
@@ -3089,22 +3454,23 @@ function updatePinPositions() {
   const h = window.innerHeight;
   const tmp = new THREE.Vector3();
 
-  // 更新大院溜达小人头顶实时动态气泡（鸟瞰模式下始终清晰可见，点击即可跟拍）
-  if (roamerState.pinEl && roamerState.mesh) {
+  // 更新大院全部溜达小人（管理员潘强 + 玩家自定义小人）头顶实时动态气泡，点击即可跟拍
+  for (const agent of roamerState.agents) {
+    if (!agent.pinEl || !agent.mesh) continue;
     if (currentMode !== 'orbit' && currentMode !== 'ugc') {
-      roamerState.pinEl.style.display = 'none';
+      agent.pinEl.style.display = 'none';
     } else {
-      tmp.set(roamerState.pos.x, 4.4, roamerState.pos.z).project(camera);
+      tmp.set(agent.pos.x, 4.4, agent.pos.z).project(camera);
       if (tmp.z > 1) {
-        roamerState.pinEl.style.display = 'none';
+        agent.pinEl.style.display = 'none';
       } else {
         const sx = (tmp.x * 0.5 + 0.5) * w;
         const sy = (-tmp.y * 0.5 + 0.5) * h;
-        if (sx < -100 || sx > w + 100 || sy < -40 || sy > h + 40) {
-          roamerState.pinEl.style.display = 'none';
+        if (sx < -120 || sx > w + 120 || sy < -40 || sy > h + 40) {
+          agent.pinEl.style.display = 'none';
         } else {
-          roamerState.pinEl.style.display = 'flex';
-          roamerState.pinEl.style.transform = `translate(-50%, -100%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+          agent.pinEl.style.display = 'flex';
+          agent.pinEl.style.transform = `translate(-50%, -100%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
         }
       }
     }
@@ -3678,7 +4044,7 @@ function buildLandmarkBar() {
     btn.title = label;
     btn.innerHTML = `<span>${icon}</span><span>${label}</span>`;
     btn.onclick = () => {
-      if (id !== 'lm_roamer') stopFollowRoamer(true);
+      if (id !== 'lm_roamer' && id !== 'lm_my_roamer') stopFollowRoamer(true);
       setActiveLandmarkBtn(id);
       btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
       onClick();
@@ -3730,13 +4096,28 @@ function buildLandmarkBar() {
     });
 
     if (idx === 0) {
-      makeBtn('lm_roamer', '🚶', '跟着小人溜达', false, () => {
-        if (roamerState.follow) {
+      makeBtn('lm_roamer', '🚶', '跟着潘强溜达', false, () => {
+        if (roamerState.followedId === ADMIN_ROAMER_ID) {
           stopFollowRoamer();
         } else {
-          startFollowRoamer();
+          startFollowRoamer(ADMIN_ROAMER_ID);
         }
       }, 'is-roamer');
+
+      const myLocal = loadMyRoamerLocal();
+      const myBtnLabel = myLocal
+        ? `我的小人·${myLocal.name.length > 5 ? myLocal.name.slice(0, 5) + '…' : myLocal.name}`
+        : '我也来溜达';
+      makeBtn('lm_my_roamer', myLocal ? '🎒' : '✨', myBtnLabel, false, () => {
+        const curMine = loadMyRoamerLocal();
+        if (!curMine) {
+          openRoamerLoginModal();
+        } else if (roamerState.followedId === curMine.id) {
+          openRoamerLoginModal();
+        } else {
+          startFollowRoamer(curMine.id);
+        }
+      }, 'is-my-roamer');
     }
   });
 
@@ -3845,9 +4226,10 @@ function updateStats() {
   if (!currentData) return;
   const homeCount = (latestUgcData.homes || []).filter((h) => !h.hidden).length;
   const propCount = (latestUgcData.props || []).filter((p) => !p.hidden).length;
+  const roamerCount = roamerState.agents.length || 1;
   const el = document.getElementById('statsText');
   if (el) {
-    el.textContent = `建筑 ${currentData.buildings.length} 栋 · 我家标注 ${homeCount} 户 · 添置物件 ${propCount} 件`;
+    el.textContent = `建筑 ${currentData.buildings.length} 栋 · 标注 ${homeCount} 户 · 物件 ${propCount} 件 · 溜达 ${roamerCount} 人`;
   }
 }
 

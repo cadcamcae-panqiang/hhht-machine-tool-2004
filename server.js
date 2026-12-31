@@ -69,10 +69,14 @@ function writeGuestbook(list) {
   fs.writeFileSync(GUESTBOOK_FILE, JSON.stringify(list, null, 2), 'utf8');
 }
 
+const ALLOWED_ROAMER_STYLES = new Set([
+  'blue', 'red', 'orange', 'purple', 'khaki', 'green'
+]);
+
 function readUgc() {
   ensureDir();
   if (!fs.existsSync(UGC_FILE)) {
-    const empty = { homes: [], props: [] };
+    const empty = { homes: [], props: [], roamers: [] };
     fs.writeFileSync(UGC_FILE, JSON.stringify(empty, null, 2), 'utf8');
     return empty;
   }
@@ -80,10 +84,11 @@ function readUgc() {
     const parsed = JSON.parse(fs.readFileSync(UGC_FILE, 'utf8'));
     return {
       homes: Array.isArray(parsed.homes) ? parsed.homes : [],
-      props: Array.isArray(parsed.props) ? parsed.props : []
+      props: Array.isArray(parsed.props) ? parsed.props : [],
+      roamers: Array.isArray(parsed.roamers) ? parsed.roamers : []
     };
   } catch {
-    return { homes: [], props: [] };
+    return { homes: [], props: [], roamers: [] };
   }
 }
 
@@ -292,7 +297,8 @@ async function handleApi(req, res, urlPath) {
       ok: true,
       isAdmin,
       homes: (isAdmin ? data.homes : data.homes.filter((h) => !h.hidden)).map(stripUgcPrivate),
-      props: (isAdmin ? data.props : data.props.filter((p) => !p.hidden)).map(stripUgcPrivate)
+      props: (isAdmin ? data.props : data.props.filter((p) => !p.hidden)).map(stripUgcPrivate),
+      roamers: (isAdmin ? data.roamers : data.roamers.filter((r) => !r.hidden)).map(stripUgcPrivate)
     });
   }
 
@@ -361,10 +367,35 @@ async function handleApi(req, res, urlPath) {
     }
   }
 
-  const ugcHide = urlPath.match(/^\/api\/ugc\/(home|prop)\/([a-zA-Z0-9_-]+)\/hide$/);
+  if (method === 'POST' && urlPath === '/api/ugc/roamer') {
+    try {
+      const body = await readBodyJson(req);
+      const name = String(body.name || '').trim();
+      const style = ALLOWED_ROAMER_STYLES.has(body.style) ? body.style : 'blue';
+      if (name.length < 1 || name.length > 12) return sendJson(res, 400, { ok: false, error: '请给自己起个名字（1~12字）' });
+      const data = readUgc();
+      const editToken = crypto.randomBytes(16).toString('hex');
+      const item = {
+        id: 'roamer_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex'),
+        name,
+        style,
+        createdAt: formatNow(),
+        hidden: false,
+        editToken
+      };
+      data.roamers.unshift(item);
+      if (data.roamers.length > 30) data.roamers = data.roamers.slice(0, 30);
+      writeUgc(data);
+      return sendJson(res, 201, { ok: true, item: stripUgcPrivate(item), editToken });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+
+  const ugcHide = urlPath.match(/^\/api\/ugc\/(home|prop|roamer)\/([a-zA-Z0-9_-]+)\/hide$/);
   if (method === 'POST' && ugcHide) {
     if (!isValidAdmin(req)) return sendJson(res, 401, { ok: false, error: '仅管理员可屏蔽或恢复' });
-    const listKey = ugcHide[1] === 'home' ? 'homes' : 'props';
+    const listKey = ugcHide[1] === 'home' ? 'homes' : (ugcHide[1] === 'prop' ? 'props' : 'roamers');
     const data = readUgc();
     const target = data[listKey].find((x) => x.id === ugcHide[2]);
     if (!target) return sendJson(res, 404, { ok: false, error: '未找到记录' });
@@ -374,10 +405,10 @@ async function handleApi(req, res, urlPath) {
     return sendJson(res, 200, { ok: true, item: stripUgcPrivate(target) });
   }
 
-  const ugcItemMatch = urlPath.match(/^\/api\/ugc\/(home|prop)\/([a-zA-Z0-9_-]+)$/);
+  const ugcItemMatch = urlPath.match(/^\/api\/ugc\/(home|prop|roamer)\/([a-zA-Z0-9_-]+)$/);
   if (ugcItemMatch && (method === 'PUT' || method === 'DELETE')) {
     const kind = ugcItemMatch[1];
-    const listKey = kind === 'home' ? 'homes' : 'props';
+    const listKey = kind === 'home' ? 'homes' : (kind === 'prop' ? 'props' : 'roamers');
     const data = readUgc();
     const idx = data[listKey].findIndex((x) => x.id === ugcItemMatch[2]);
     if (idx < 0) return sendJson(res, 404, { ok: false, error: '未找到记录' });
@@ -400,7 +431,7 @@ async function handleApi(req, res, urlPath) {
         if (body.y !== undefined && Number.isFinite(Number(body.y))) target.y = Math.max(0, Math.min(25, Number(body.y)));
         if (body.buildingName !== undefined) target.buildingName = String(body.buildingName || '').trim().slice(0, 40);
         target.updatedAt = formatNow();
-      } else {
+      } else if (kind === 'prop') {
         if (body.propType && ALLOWED_PROP_TYPES.has(body.propType)) target.propType = body.propType;
         if (body.author !== undefined) target.author = String(body.author || '').trim().slice(0, 18) || '热心老街坊';
         if (body.note !== undefined) target.note = String(body.note || '').trim().slice(0, 60);
@@ -408,6 +439,12 @@ async function handleApi(req, res, urlPath) {
         const nu = body.u !== undefined ? clampUV(body.u) : null;
         const nv = body.v !== undefined ? clampUV(body.v) : null;
         if (nu !== null && nv !== null) { target.u = nu; target.v = nv; }
+        target.updatedAt = formatNow();
+      } else {
+        const name = String(body.name ?? target.name).trim();
+        if (name.length < 1 || name.length > 12) return sendJson(res, 400, { ok: false, error: '名字需 1~12 字' });
+        target.name = name;
+        if (body.style && ALLOWED_ROAMER_STYLES.has(body.style)) target.style = body.style;
         target.updatedAt = formatNow();
       }
       writeUgc(data);

@@ -29,6 +29,10 @@ const ALLOWED_AVATARS = new Set([
   'grandma', 'cyclist', 'ball', 'youth', 'cat'
 ]);
 
+const ALLOWED_ROAMER_STYLES = new Set([
+  'blue', 'red', 'orange', 'purple', 'khaki', 'green'
+]);
+
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
     status,
@@ -103,7 +107,7 @@ function isOwnerMatch(request, item) {
 }
 
 async function loadUgc(kv) {
-  const empty = { homes: [], props: [] };
+  const empty = { homes: [], props: [], roamers: [] };
   if (!kv) return empty;
   const raw = await kv.get(UGC_KV_KEY);
   if (!raw) return empty;
@@ -111,7 +115,8 @@ async function loadUgc(kv) {
     const parsed = JSON.parse(raw);
     return {
       homes: Array.isArray(parsed.homes) ? parsed.homes : [],
-      props: Array.isArray(parsed.props) ? parsed.props : []
+      props: Array.isArray(parsed.props) ? parsed.props : [],
+      roamers: Array.isArray(parsed.roamers) ? parsed.roamers : []
     };
   } catch {
     return empty;
@@ -144,7 +149,8 @@ export async function onRequest(context) {
     const data = await loadUgc(kv);
     const homes = (isAdmin ? data.homes : data.homes.filter((h) => !h.hidden)).map(stripPrivateFields);
     const props = (isAdmin ? data.props : data.props.filter((p) => !p.hidden)).map(stripPrivateFields);
-    return jsonResponse({ ok: true, isAdmin, homes, props }, 200);
+    const roamers = (isAdmin ? data.roamers : data.roamers.filter((r) => !r.hidden)).map(stripPrivateFields);
+    return jsonResponse({ ok: true, isAdmin, homes, props, roamers }, 200);
   }
 
   // 2) POST /api/ugc/home — 玩家创建「我家标注」，签发专属 editToken
@@ -232,10 +238,40 @@ export async function onRequest(context) {
     }
   }
 
+  // 3.5) POST /api/ugc/roamer — 老街坊起名报到，派自己的溜达小人进大院，签发专属 editToken
+  if (method === 'POST' && segs.length === 1 && segs[0] === 'roamer') {
+    try {
+      const body = await request.json();
+      const name = String(body.name || '').trim();
+      const style = ALLOWED_ROAMER_STYLES.has(body.style) ? body.style : 'blue';
+      if (name.length < 1 || name.length > 12) {
+        return jsonResponse({ ok: false, error: '请给自己起个名字（1~12字）' }, 400);
+      }
+      const data = await loadUgc(kv);
+      const rand = toBase64Url(crypto.getRandomValues(new Uint8Array(4)));
+      const editToken = toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+      const item = {
+        id: `roamer_${Date.now()}_${rand}`,
+        name,
+        style,
+        createdAt: formatNowBeijing(),
+        hidden: false,
+        editToken
+      };
+      data.roamers.unshift(item);
+      // 保持大院清爽流畅，最多保留最近 30 位溜达老街坊
+      if (data.roamers.length > 30) data.roamers = data.roamers.slice(0, 30);
+      await saveUgc(kv, data);
+      return jsonResponse({ ok: true, item: stripPrivateFields(item), editToken }, 201);
+    } catch (err) {
+      return jsonResponse({ ok: false, error: err.message || '创建溜达小人失败' }, 400);
+    }
+  }
+
   // 4) 单条记录操作：屏蔽/恢复（仅管理员）、修改/删除（创建者本人或管理员）
-  if ((segs[0] === 'home' || segs[0] === 'prop') && segs.length >= 2) {
+  if ((segs[0] === 'home' || segs[0] === 'prop' || segs[0] === 'roamer') && segs.length >= 2) {
     const kind = segs[0];
-    const listKey = kind === 'home' ? 'homes' : 'props';
+    const listKey = kind === 'home' ? 'homes' : (kind === 'prop' ? 'props' : 'roamers');
     const id = segs[1];
     const isAdmin = await verifyAdminRequest(request, adminPassword);
 
@@ -290,7 +326,7 @@ export async function onRequest(context) {
             target.buildingName = String(body.buildingName || '').trim().slice(0, 40);
           }
           target.updatedAt = formatNowBeijing();
-        } else {
+        } else if (kind === 'prop') {
           if (body.propType && ALLOWED_PROP_TYPES.has(body.propType)) target.propType = body.propType;
           if (body.author !== undefined) target.author = String(body.author || '').trim().slice(0, 18) || '热心老街坊';
           if (body.note !== undefined) target.note = String(body.note || '').trim().slice(0, 60);
@@ -301,6 +337,12 @@ export async function onRequest(context) {
             target.u = nu;
             target.v = nv;
           }
+          target.updatedAt = formatNowBeijing();
+        } else {
+          const name = String(body.name ?? target.name).trim();
+          if (name.length < 1 || name.length > 12) return jsonResponse({ ok: false, error: '名字需为 1~12 字' }, 400);
+          target.name = name;
+          if (body.style && ALLOWED_ROAMER_STYLES.has(body.style)) target.style = body.style;
           target.updatedAt = formatNowBeijing();
         }
         await saveUgc(kv, data);

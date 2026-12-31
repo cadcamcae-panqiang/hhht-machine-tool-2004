@@ -306,11 +306,12 @@
         <button type="button" id="btnAdminLoginCancel" class="gb-admin-cancel-btn">取消</button>
       </div>
 
-      <!-- 管理员专属三合一管理标签栏（仅管理员登录显示：管理留言、家庭标注、玩家物件的屏蔽与删除） -->
+      <!-- 管理员专属四合一管理标签栏（仅管理员登录显示：管理留言、家庭标注、玩家物件、溜达小人的屏蔽与删除） -->
       <div id="gbAdminTabs" class="gb-admin-tabs" style="display:none;">
         <button type="button" class="gb-admin-tab active" data-admin-tab="messages">💬 留言 (0)</button>
         <button type="button" class="gb-admin-tab" data-admin-tab="homes">🏡 家庭标注 (0)</button>
         <button type="button" class="gb-admin-tab" data-admin-tab="props">🌱 玩家物件 (0)</button>
+        <button type="button" class="gb-admin-tab" data-admin-tab="roamers">🚶 溜达小人 (0)</button>
       </div>
 
       <!-- 视图 1：极简留言板（姓名 + 几句话） -->
@@ -350,6 +351,43 @@
           <span class="gb-list-title">玩家添置小物件后台管理（树木、草坪、垃圾桶、石桌等）</span>
         </div>
         <div id="gbAdminPropsList" class="gb-list"></div>
+      </div>
+
+      <!-- 视图 4：管理员审核「玩家溜达小人」（支持屏蔽恢复 / 彻底删除） -->
+      <div id="gbAdminRoamersView" class="gb-view-pane" style="display:none;">
+        <div class="gb-list-bar">
+          <span class="gb-list-title">老街坊自定义溜达小人管理（常驻管理员「潘强」始终展示，此处管理玩家派出的小人）</span>
+        </div>
+        <div id="gbAdminRoamersList" class="gb-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 老街坊登录起名派小人进院溜达弹窗 -->
+  <div id="roamerLoginOverlay" class="roamer-modal-overlay" aria-label="登录起名派小人溜达">
+    <section class="roamer-modal" role="dialog" aria-modal="true">
+      <header class="roamer-modal-head">
+        <div>
+          <h3 id="roamerModalTitle">🚶 报到入园 · 起个名字去溜达</h3>
+          <div id="roamerModalSub" class="roamer-modal-sub">起个名字登录后，大院里就会多出一个属于你的小人到处串门溜达</div>
+        </div>
+        <button type="button" id="closeRoamerModalBtn" class="close-btn" title="关闭">×</button>
+      </header>
+      <div class="roamer-modal-body">
+        <div class="form-field">
+          <label for="roamerNameInput">给你的小人起个名字 <span class="req">*</span></label>
+          <input id="roamerNameInput" type="text" maxlength="12" placeholder="如：老李 / 7排王强 / 88届小红" />
+        </div>
+        <div style="margin-top:11px;">
+          <div class="ugc-label">选一套老厂复古装扮</div>
+          <div id="roamerStyleGrid" class="roamer-style-grid"></div>
+        </div>
+        <div class="roamer-modal-actions">
+          <button type="button" id="btnRoamerSave" class="primary-btn" style="flex:1;">🚶 登录并出发溜达</button>
+          <button type="button" id="btnRoamerFollowMine" class="small-btn" style="display:none;">🎯 跟着TA溜达</button>
+          <button type="button" id="btnRoamerLeave" class="danger-btn" style="display:none;">🚪 退出溜达</button>
+        </div>
+        <div class="roamer-modal-tip">提示：大院里的「⭐ 管理员 · 潘强」常驻领队；你派出的小人全院老街坊都能看到，随时可回来改名、换装或退出溜达。</div>
       </div>
     </section>
   </div>

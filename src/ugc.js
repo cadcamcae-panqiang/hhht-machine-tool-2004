@@ -132,7 +132,7 @@ export function createUgcController({ showToast, onUgcChanged, onCloseMode, onOp
 
   let isOpen = false;
   let isSubmitting = false;
-  let ugcState = { homes: [], props: [] };
+  let ugcState = { homes: [], props: [], roamers: [] };
 
   function getAuthHeaders(ownerId = '', extra = {}) {
     const h = { ...extra };
@@ -272,7 +272,8 @@ export function createUgcController({ showToast, onUgcChanged, onCloseMode, onOp
       if (!res.ok || !data.ok) throw new Error(data.error || '加载失败');
       ugcState = {
         homes: Array.isArray(data.homes) ? data.homes : [],
-        props: Array.isArray(data.props) ? data.props : []
+        props: Array.isArray(data.props) ? data.props : [],
+        roamers: Array.isArray(data.roamers) ? data.roamers : []
       };
       renderMyList();
       if (onUgcChanged) onUgcChanged(ugcState);

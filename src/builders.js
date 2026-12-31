@@ -3331,31 +3331,98 @@ export function buildStreetPedestrian(opts = {}) {
   return g;
 }
 
+export const ROAMER_STYLE_PRESETS = {
+  admin: {
+    label: '管理员装扮',
+    badgeBg: '#2e9e7e',
+    jacket: 0x2e9e7e,
+    hat: 0xf2c94c,
+    hatBand: 0xc94935,
+    pants: 0x2a3b52,
+    ring: 0xf2b84b
+  },
+  blue: {
+    label: '天蓝工装',
+    badgeBg: '#3b7bc4',
+    jacket: 0x3b7bc4,
+    hat: 0x295285,
+    hatBand: 0xf6f3ea,
+    pants: 0x253245,
+    ring: 0x5c9ee6
+  },
+  red: {
+    label: '砖红运动衫',
+    badgeBg: '#c84b36',
+    jacket: 0xc84b36,
+    hat: 0xf4ead5,
+    hatBand: 0x992b1c,
+    pants: 0x2c3442,
+    ring: 0xe36c58
+  },
+  orange: {
+    label: '暖橘毛衣',
+    badgeBg: '#de7c2c',
+    jacket: 0xde7c2c,
+    hat: 0xf6d88b,
+    hatBand: 0x7d491e,
+    pants: 0x3b4454,
+    ring: 0xf29f4b
+  },
+  purple: {
+    label: '丁香紫夹克',
+    badgeBg: '#7a59a8',
+    jacket: 0x7a59a8,
+    hat: 0xf2e9fa,
+    hatBand: 0x4e3575,
+    pants: 0x2c3144,
+    ring: 0x9f7fd1
+  },
+  khaki: {
+    label: '复古卡其',
+    badgeBg: '#a67f4c',
+    jacket: 0xb58d58,
+    hat: 0x4a634b,
+    hatBand: 0x6b4728,
+    pants: 0x383530,
+    ring: 0xd1aa72
+  },
+  green: {
+    label: '松绿校服',
+    badgeBg: '#3a8a56',
+    jacket: 0x3a8a56,
+    hat: 0xf5dd7a,
+    hatBand: 0x1e5c35,
+    pants: 0x293b47,
+    ring: 0x59ba7b
+  }
+};
+
 /**
- * 构建在大院各标注地点间悠闲串门溜达的专属游览小人（明黄草帽红帽带 + 薄荷青夹克 + 复古斜挎包 + 完整四肢与可转头部）
+ * 构建在大院各标注地点间悠闲串门溜达的专属游览小人（支持管理员潘强招牌装扮 + 6 套老街坊复古装扮）
  */
-export function buildRoamerPerson() {
+export function buildRoamerPerson(styleKey = 'admin') {
+  const preset = ROAMER_STYLE_PRESETS[styleKey] || ROAMER_STYLE_PRESETS.admin;
   const g = new THREE.Group();
   const root = new THREE.Group();
   g.add(root);
 
   const skinMat = new THREE.MeshLambertMaterial({ color: 0xf4d3ae });
-  const jacketMat = new THREE.MeshLambertMaterial({ color: 0x2e9e7e }); // 醒目清新的薄荷青夹克
+  const jacketMat = new THREE.MeshLambertMaterial({ color: preset.jacket });
   const collarMat = new THREE.MeshLambertMaterial({ color: 0xfaf7ef });
-  const pantsMat = new THREE.MeshLambertMaterial({ color: 0x2a3b52 });
+  const pantsMat = new THREE.MeshLambertMaterial({ color: preset.pants });
   const shoeMat = new THREE.MeshLambertMaterial({ color: 0xf2eee6 });
   const hairMat = new THREE.MeshLambertMaterial({ color: 0x221d1a });
-  const hatMat = new THREE.MeshLambertMaterial({ color: 0xf2c94c });    // 标志性明黄小草帽（鸟瞰一眼辨认！）
-  const hatBandMat = new THREE.MeshLambertMaterial({ color: 0xc94935 });
+  const hatMat = new THREE.MeshLambertMaterial({ color: preset.hat });
+  const hatBandMat = new THREE.MeshLambertMaterial({ color: preset.hatBand });
   const bagMat = new THREE.MeshLambertMaterial({ color: 0x8f5b34 });
 
-  // 脚底极淡的暖金色定位柔光圈（方便鸟瞰模式一眼找到他在哪溜达）
+  // 脚底定位柔光圈（方便鸟瞰模式一眼找到谁在哪溜达）
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.68, 0.92, 24),
     new THREE.MeshBasicMaterial({
-      color: 0xf2b84b,
+      color: preset.ring,
       transparent: true,
-      opacity: 0.42,
+      opacity: styleKey === 'admin' ? 0.48 : 0.36,
       side: THREE.DoubleSide,
       depthWrite: false
     })

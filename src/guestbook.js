@@ -8,6 +8,7 @@
  */
 
 import { getAvatarMeta, getUgcPropMeta } from './ugc.js';
+import { ROAMER_STYLE_PRESETS } from './builders.js';
 
 const ADMIN_TOKEN_KEY = 'hhht_guestbook_admin_token';
 
@@ -45,8 +46,10 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
   const guestbookView = document.getElementById('gbMessagesView');
   const ugcHomesAdminView = document.getElementById('gbAdminHomesView');
   const ugcPropsAdminView = document.getElementById('gbAdminPropsView');
+  const ugcRoamersAdminView = document.getElementById('gbAdminRoamersView');
   const adminHomesList = document.getElementById('gbAdminHomesList');
   const adminPropsList = document.getElementById('gbAdminPropsList');
+  const adminRoamersList = document.getElementById('gbAdminRoamersList');
 
   // 游客极简表单（姓名 + 几句话）
   const formEl = document.getElementById('gbForm');
@@ -59,9 +62,9 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
 
   let adminToken = sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
   let isAdmin = false;
-  let activeAdminTab = 'messages'; // 'messages' | 'homes' | 'props'
+  let activeAdminTab = 'messages'; // 'messages' | 'homes' | 'props' | 'roamers'
   let messages = [];
-  let adminUgc = { homes: [], props: [] };
+  let adminUgc = { homes: [], props: [], roamers: [] };
   let activeReplyId = null;
   let isSubmitting = false;
 
@@ -77,6 +80,7 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
     if (guestbookView) guestbookView.style.display = tab === 'messages' ? 'flex' : 'none';
     if (ugcHomesAdminView) ugcHomesAdminView.style.display = tab === 'homes' ? 'flex' : 'none';
     if (ugcPropsAdminView) ugcPropsAdminView.style.display = tab === 'props' ? 'flex' : 'none';
+    if (ugcRoamersAdminView) ugcRoamersAdminView.style.display = tab === 'roamers' ? 'flex' : 'none';
   }
 
   function updateAdminUI() {
@@ -102,9 +106,11 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
     const tabMsg = document.querySelector('[data-admin-tab="messages"]');
     const tabHome = document.querySelector('[data-admin-tab="homes"]');
     const tabProp = document.querySelector('[data-admin-tab="props"]');
+    const tabRoamer = document.querySelector('[data-admin-tab="roamers"]');
     if (tabMsg) tabMsg.textContent = `💬 留言 (${messages.length})`;
     if (tabHome) tabHome.textContent = `🏡 家庭标注 (${adminUgc.homes.length})`;
     if (tabProp) tabProp.textContent = `🌱 玩家物件 (${adminUgc.props.length})`;
+    if (tabRoamer) tabRoamer.textContent = `🚶 溜达小人 (${adminUgc.roamers.length})`;
   }
 
   function renderList() {
@@ -247,6 +253,34 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
         }).join('');
       }
     }
+
+    if (adminRoamersList) {
+      if (!adminUgc.roamers.length) {
+        adminRoamersList.innerHTML = `<div class="gb-empty">目前仅有常驻管理员「潘强」在院里溜达，还没有其他老街坊派出小人。</div>`;
+      } else {
+        adminRoamersList.innerHTML = adminUgc.roamers.map((r) => {
+          const st = ROAMER_STYLE_PRESETS[r.style] || ROAMER_STYLE_PRESETS.blue;
+          const hiddenTag = r.hidden ? `<span class="gb-hidden-pill">已屏蔽</span>` : '';
+          return `
+            <article class="gb-item ${r.hidden ? 'is-hidden' : ''}">
+              <div class="gb-item-head">
+                <div class="gb-author-row">
+                  <span class="gb-author-avatar" style="background:${st.badgeBg};color:#fff;">🚶</span>
+                  <strong class="gb-author-name">${escapeHtml(r.name)}</strong>
+                  <span class="gb-contact-chip">${escapeHtml(st.label)}</span>
+                  ${hiddenTag}
+                </div>
+                <div class="gb-item-meta">
+                  <span class="gb-time">${escapeHtml(r.createdAt || '')}</span>
+                  <button type="button" class="gb-hide-btn ${r.hidden ? 'is-restore' : ''}" data-ugc-hide="roamer:${escapeHtml(r.id)}">${r.hidden ? '恢复' : '屏蔽'}</button>
+                  <button type="button" class="gb-del-btn" data-ugc-del="roamer:${escapeHtml(r.id)}">删除</button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+    }
   }
 
   async function loadAll(silent = false) {
@@ -269,7 +303,8 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
         if (ugcData && ugcData.ok) {
           adminUgc = {
             homes: Array.isArray(ugcData.homes) ? ugcData.homes : [],
-            props: Array.isArray(ugcData.props) ? ugcData.props : []
+            props: Array.isArray(ugcData.props) ? ugcData.props : [],
+            roamers: Array.isArray(ugcData.roamers) ? ugcData.roamers : []
           };
         }
       }
@@ -417,7 +452,7 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
       });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || '操作失败');
-      const list = kind === 'home' ? adminUgc.homes : adminUgc.props;
+      const list = kind === 'home' ? adminUgc.homes : (kind === 'prop' ? adminUgc.props : adminUgc.roamers);
       const idx = list.findIndex((x) => x.id === id);
       if (idx >= 0) list[idx] = data.item;
       renderAdminUgcLists();
@@ -438,7 +473,8 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || '删除失败');
       if (kind === 'home') adminUgc.homes = adminUgc.homes.filter((x) => x.id !== id);
-      else adminUgc.props = adminUgc.props.filter((x) => x.id !== id);
+      else if (kind === 'prop') adminUgc.props = adminUgc.props.filter((x) => x.id !== id);
+      else adminUgc.roamers = adminUgc.roamers.filter((x) => x.id !== id);
       renderAdminUgcLists();
       if (onAdminDataChanged) onAdminDataChanged();
       showToast('已彻底删除');
@@ -513,8 +549,8 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
     });
   }
 
-  // 管理员家庭标注 / 小物件列表操作委托
-  [adminHomesList, adminPropsList].forEach((container) => {
+  // 管理员家庭标注 / 小物件 / 溜达小人列表操作委托
+  [adminHomesList, adminPropsList, adminRoamersList].forEach((container) => {
     if (!container) return;
     container.addEventListener('click', (e) => {
       const locBtn = e.target.closest('[data-locate-u]');

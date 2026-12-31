@@ -411,6 +411,25 @@ input[type="range"] {
   box-shadow: 0 2px 10px rgba(36, 138, 109, 0.32);
 }
 
+.lm-btn.is-my-roamer {
+  background: rgba(255, 245, 224, 0.94);
+  border-color: rgba(217, 130, 43, 0.42);
+  color: #8f4d14;
+}
+
+.lm-btn.is-my-roamer:hover {
+  background: #fff0d1;
+  border-color: #d9822b;
+  color: #703909;
+}
+
+.lm-btn.is-my-roamer.active {
+  background: #d97a26;
+  border-color: #b56118;
+  color: #fffdf8;
+  box-shadow: 0 2px 10px rgba(217, 122, 38, 0.32);
+}
+
 /* 大院溜达小人头顶实时状态气泡 */
 .roamer-pin {
   position: fixed;
@@ -437,6 +456,165 @@ input[type="range"] {
 .roamer-pin:hover {
   background: #ffffff;
   box-shadow: 0 6px 18px rgba(29, 74, 61, 0.32);
+}
+
+.roamer-pin.is-admin {
+  border-color: #248a6d;
+  background: rgba(244, 253, 248, 0.97);
+  z-index: 16;
+}
+
+.roamer-pin.is-mine {
+  border-color: #d97a26;
+  background: rgba(255, 249, 236, 0.98);
+  color: #6b390c;
+  z-index: 15;
+}
+
+.roamer-pin.is-guest {
+  border-color: rgba(59, 123, 196, 0.58);
+  background: rgba(250, 252, 255, 0.95);
+  color: #25415e;
+  z-index: 14;
+}
+
+.roamer-pin.is-followed {
+  box-shadow: 0 0 0 3px rgba(242, 184, 75, 0.35), 0 6px 18px rgba(29, 74, 61, 0.32);
+}
+
+.roamer-role-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fffdf8;
+  background: #248a6d;
+}
+
+.roamer-pin.is-mine .roamer-role-tag {
+  background: #d97a26;
+}
+
+.roamer-pin.is-guest .roamer-role-tag {
+  background: #3b7bc4;
+}
+
+/* 老街坊报到起名溜达弹窗 */
+.roamer-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  background: rgba(26, 22, 16, 0.45);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.roamer-modal-overlay.open {
+  display: flex;
+}
+
+.roamer-modal {
+  width: min(420px, 100%);
+  background: var(--panel-solid);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 22px 54px rgba(24, 18, 12, 0.28);
+  overflow: hidden;
+}
+
+.roamer-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  background: #f5efe2;
+  border-bottom: 1px solid var(--border);
+}
+
+.roamer-modal-head h3 {
+  margin: 0;
+  font-size: 15.5px;
+  color: var(--ink);
+}
+
+.roamer-modal-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.roamer-modal-body {
+  padding: 14px 16px 16px;
+}
+
+.roamer-style-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.roamer-style-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(110, 96, 74, 0.22);
+  background: #fff;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.roamer-style-chip:hover {
+  border-color: var(--brick);
+}
+
+.roamer-style-chip.active {
+  background: #fff7eb;
+  border-color: #d97a26;
+  box-shadow: 0 2px 8px rgba(217, 122, 38, 0.2);
+}
+
+.roamer-style-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(0, 0, 0, 0.14);
+}
+
+.roamer-modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.roamer-modal-tip {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(110, 96, 74, 0.24);
+  font-size: 11px;
+  line-height: 1.5;
+  color: #7c7163;
+}
+
+.roamer-hud-btn.accent {
+  background: rgba(242, 165, 65, 0.28);
+  border-color: rgba(255, 214, 140, 0.65);
+  color: #fff6e0;
+}
+
+.roamer-hud-btn.accent:hover {
+  background: rgba(242, 165, 65, 0.44);
 }
 
 .roamer-pin .roamer-dot {
