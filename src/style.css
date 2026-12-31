@@ -2212,6 +2212,149 @@ input[type="range"] {
   color: #8a8072;
 }
 
+.ugc-detail-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(110, 96, 74, 0.24);
+}
+
+.ugc-act-edit,
+.ugc-act-del {
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ugc-act-edit {
+  border: 1px solid rgba(36, 138, 109, 0.4);
+  background: #e9f6f0;
+  color: #1c624d;
+}
+
+.ugc-act-edit:hover {
+  background: #d7f0e4;
+}
+
+.ugc-act-del {
+  border: 1px solid rgba(186, 68, 48, 0.35);
+  background: #fff3f0;
+  color: #b53f2c;
+}
+
+.ugc-act-del:hover {
+  background: #fde2dc;
+}
+
+.ugc-submit-row {
+  display: flex;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+/* 「我添加的内容」快捷管理列表 */
+.ugc-my-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(110, 96, 74, 0.28);
+}
+
+.ugc-my-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  color: #3a3329;
+  margin-bottom: 7px;
+}
+
+.ugc-my-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: #7c7163;
+}
+
+.ugc-my-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.ugc-my-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(110, 96, 74, 0.18);
+  font-size: 11.5px;
+}
+
+.ugc-my-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ugc-my-ico {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.ugc-my-name {
+  font-weight: 700;
+  color: #2f2922;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ugc-my-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ugc-my-btns button {
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(110, 96, 74, 0.25);
+  background: #fff;
+  color: #4b4338;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.ugc-my-btns button.edit {
+  color: #1c624d;
+  border-color: rgba(36, 138, 109, 0.36);
+  background: #eef8f4;
+}
+
+.ugc-my-btns button.del {
+  color: #b53f2c;
+  border-color: rgba(186, 68, 48, 0.3);
+  background: #fff5f3;
+}
+
 /* 极简留言板与管理员三合一后台样式 */
 .gb-simple-row {
   display: flex;

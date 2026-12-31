@@ -279,14 +279,20 @@ async function handleApi(req, res, urlPath) {
   }
 
   // --- /api/ugc ---
+  const stripUgcPrivate = (x) => { const { editToken, ...pub } = x || {}; return pub; };
+  const isUgcOwner = (item) => {
+    const supplied = String(req.headers['x-owner-token'] || '').trim();
+    return Boolean(item && item.editToken && supplied && supplied === item.editToken);
+  };
+
   if (method === 'GET' && urlPath === '/api/ugc') {
     const isAdmin = isValidAdmin(req);
     const data = readUgc();
     return sendJson(res, 200, {
       ok: true,
       isAdmin,
-      homes: isAdmin ? data.homes : data.homes.filter((h) => !h.hidden),
-      props: isAdmin ? data.props : data.props.filter((p) => !p.hidden)
+      homes: (isAdmin ? data.homes : data.homes.filter((h) => !h.hidden)).map(stripUgcPrivate),
+      props: (isAdmin ? data.props : data.props.filter((p) => !p.hidden)).map(stripUgcPrivate)
     });
   }
 
@@ -302,6 +308,7 @@ async function handleApi(req, res, urlPath) {
       if (u === null || v === null) return sendJson(res, 400, { ok: false, error: '请在大院内点选位置' });
       if (name.length < 1 || name.length > 20) return sendJson(res, 400, { ok: false, error: '请填写称呼（1~20字）' });
       const data = readUgc();
+      const editToken = crypto.randomBytes(16).toString('hex');
       const item = {
         id: 'home_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex'),
         name,
@@ -313,11 +320,12 @@ async function handleApi(req, res, urlPath) {
         y: Math.max(0, Math.min(25, Number(body.y) || 4.5)),
         buildingName: String(body.buildingName || '').trim().slice(0, 40),
         createdAt: formatNow(),
-        hidden: false
+        hidden: false,
+        editToken
       };
       data.homes.unshift(item);
       writeUgc(data);
-      return sendJson(res, 201, { ok: true, item });
+      return sendJson(res, 201, { ok: true, item: stripUgcPrivate(item), editToken });
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: err.message });
     }
@@ -332,6 +340,7 @@ async function handleApi(req, res, urlPath) {
       if (!ALLOWED_PROP_TYPES.has(propType)) return sendJson(res, 400, { ok: false, error: '不支持的物件类型' });
       if (u === null || v === null) return sendJson(res, 400, { ok: false, error: '请在大院地面内点选位置' });
       const data = readUgc();
+      const editToken = crypto.randomBytes(16).toString('hex');
       const item = {
         id: 'uprop_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex'),
         propType,
@@ -341,11 +350,12 @@ async function handleApi(req, res, urlPath) {
         v,
         rot: Number.isFinite(Number(body.rot)) ? +Number(body.rot).toFixed(3) : 0,
         createdAt: formatNow(),
-        hidden: false
+        hidden: false,
+        editToken
       };
       data.props.unshift(item);
       writeUgc(data);
-      return sendJson(res, 201, { ok: true, item });
+      return sendJson(res, 201, { ok: true, item: stripUgcPrivate(item), editToken });
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: err.message });
     }
@@ -361,16 +371,48 @@ async function handleApi(req, res, urlPath) {
     const body = await readBodyJson(req).catch(() => ({}));
     target.hidden = typeof body.hidden === 'boolean' ? body.hidden : !target.hidden;
     writeUgc(data);
-    return sendJson(res, 200, { ok: true, item: target });
+    return sendJson(res, 200, { ok: true, item: stripUgcPrivate(target) });
   }
 
-  const ugcDel = urlPath.match(/^\/api\/ugc\/(home|prop)\/([a-zA-Z0-9_-]+)$/);
-  if (method === 'DELETE' && ugcDel) {
-    if (!isValidAdmin(req)) return sendJson(res, 401, { ok: false, error: '仅管理员可删除' });
-    const listKey = ugcDel[1] === 'home' ? 'homes' : 'props';
+  const ugcItemMatch = urlPath.match(/^\/api\/ugc\/(home|prop)\/([a-zA-Z0-9_-]+)$/);
+  if (ugcItemMatch && (method === 'PUT' || method === 'DELETE')) {
+    const kind = ugcItemMatch[1];
+    const listKey = kind === 'home' ? 'homes' : 'props';
     const data = readUgc();
-    const idx = data[listKey].findIndex((x) => x.id === ugcDel[2]);
+    const idx = data[listKey].findIndex((x) => x.id === ugcItemMatch[2]);
     if (idx < 0) return sendJson(res, 404, { ok: false, error: '未找到记录' });
+    const target = data[listKey][idx];
+    if (!isValidAdmin(req) && !isUgcOwner(target)) {
+      return sendJson(res, 403, { ok: false, error: '仅本人创建设备或管理员可修改、删除该项' });
+    }
+    if (method === 'PUT') {
+      const body = await readBodyJson(req);
+      if (kind === 'home') {
+        const name = String(body.name ?? target.name).trim();
+        if (name.length < 1 || name.length > 20) return sendJson(res, 400, { ok: false, error: '称呼需 1~20 字' });
+        target.name = name;
+        target.address = String(body.address ?? target.address ?? '').trim().slice(0, 24);
+        target.story = String(body.story ?? target.story ?? '').trim().slice(0, 300);
+        if (body.avatar && ALLOWED_AVATARS.has(body.avatar)) target.avatar = body.avatar;
+        const nu = body.u !== undefined ? clampUV(body.u) : null;
+        const nv = body.v !== undefined ? clampUV(body.v) : null;
+        if (nu !== null && nv !== null) { target.u = nu; target.v = nv; }
+        if (body.y !== undefined && Number.isFinite(Number(body.y))) target.y = Math.max(0, Math.min(25, Number(body.y)));
+        if (body.buildingName !== undefined) target.buildingName = String(body.buildingName || '').trim().slice(0, 40);
+        target.updatedAt = formatNow();
+      } else {
+        if (body.propType && ALLOWED_PROP_TYPES.has(body.propType)) target.propType = body.propType;
+        if (body.author !== undefined) target.author = String(body.author || '').trim().slice(0, 18) || '热心老街坊';
+        if (body.note !== undefined) target.note = String(body.note || '').trim().slice(0, 60);
+        if (body.rot !== undefined && Number.isFinite(Number(body.rot))) target.rot = +Number(body.rot).toFixed(3);
+        const nu = body.u !== undefined ? clampUV(body.u) : null;
+        const nv = body.v !== undefined ? clampUV(body.v) : null;
+        if (nu !== null && nv !== null) { target.u = nu; target.v = nv; }
+        target.updatedAt = formatNow();
+      }
+      writeUgc(data);
+      return sendJson(res, 200, { ok: true, item: stripUgcPrivate(target) });
+    }
     data[listKey].splice(idx, 1);
     writeUgc(data);
     return sendJson(res, 200, { ok: true });

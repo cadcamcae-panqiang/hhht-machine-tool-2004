@@ -186,6 +186,10 @@
     </div>
     <p id="ugcDetailBody" class="ugc-detail-body"></p>
     <div id="ugcDetailMeta" class="ugc-detail-meta"></div>
+    <div id="ugcDetailActions" class="ugc-detail-actions" style="display:none;">
+      <button type="button" id="btnUgcDetailEdit" class="ugc-act-edit">✏️ 修改</button>
+      <button type="button" id="btnUgcDetailDelete" class="ugc-act-del">🗑️ 删除</button>
+    </div>
   </section>
 
   <!-- 右侧「🏡 标注我家 / 🌱 添置小物件」玩家共创面板（取代原卫星校准） -->
@@ -222,7 +226,10 @@
         <textarea id="ugcHomeStory" rows="3" maxlength="300" placeholder="如：1986年搬进来的，夏夜全院在树下乘凉听口琴…"></textarea>
       </div>
 
-      <button type="button" id="btnSubmitUgcHome" class="primary-btn" style="width:100%;margin-top:10px;">📍 挂上我家门牌（全院可见）</button>
+      <div class="ugc-submit-row">
+        <button type="button" id="btnSubmitUgcHome" class="primary-btn" style="flex:1;">📍 挂上我家门牌（全院可见）</button>
+        <button type="button" id="btnCancelHomeEdit" class="small-btn" style="display:none;">取消</button>
+      </div>
     </div>
 
     <!-- Tab 2：添置小物件（树木、草坪、垃圾桶、长椅、石桌、路灯、花坛、二八大杠） -->
@@ -247,9 +254,23 @@
       </div>
 
       <div id="ugcPropPickTip" class="ugc-pick-hint ready" style="margin-top:9px;">👆 当前已选「🌳 白杨树」，直接点击 3D 地面即可种下！</div>
+
+      <div id="ugcPropEditRow" class="ugc-submit-row" style="display:none;">
+        <button type="button" id="btnSavePropEdit" class="primary-btn" style="flex:1;">💾 保存物件修改</button>
+        <button type="button" id="btnCancelPropEdit" class="small-btn">取消</button>
+      </div>
     </div>
 
-    <div class="ugc-foot-tip">所有老街坊的标注与装扮都会保留在云端；管理员可在「💬 记忆留言板 → 🔑 管理员登录」后台进行屏蔽或删除管理。</div>
+    <!-- 我自己添加过的标签与物件列表（支持随时定位、修改、删除） -->
+    <div id="ugcMyBox" class="ugc-my-box" style="display:none;">
+      <div class="ugc-my-head">
+        <span>📌 我添加的内容</span>
+        <span id="ugcMyCount" class="ugc-my-count">0 项</span>
+      </div>
+      <div id="ugcMyList" class="ugc-my-list"></div>
+    </div>
+
+    <div class="ugc-foot-tip">自己添加的门牌与小物件可随时点击修改或删除；管理员可在「💬 记忆留言板 → 🔑 管理员后台」统一屏蔽或删除管理。</div>
   </aside>
 
   <!-- 高清老照片全屏灯箱 -->

@@ -3870,11 +3870,17 @@ function applyCloudOverrides(baseData, overrides) {
   return merged;
 }
 
-// 初始化玩家共创控制器（标注我家 + 添置小物件）
+// 初始化玩家共创控制器（标注我家 + 添置小物件 + 本人自助修改/删除）
 const ugcCtrl = createUgcController({
   showToast,
   onUgcChanged: (data) => rebuildUgcScene(data),
-  onCloseMode: () => setMode('orbit')
+  onCloseMode: () => setMode('orbit'),
+  onOpenUgcMode: () => setMode('ugc'),
+  onLocateUV: (u, v) => {
+    if (!currentData) return;
+    const { x, z } = uvToWorld(u, v, currentData.meta.worldSize || 566);
+    flyTo([x + 28, 30, z + 34], [x, 3, z]);
+  }
 });
 
 // 初始化极简记忆留言板 + 管理员三合一审核后台控制器

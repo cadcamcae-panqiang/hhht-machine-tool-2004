@@ -1,31 +1,27 @@
 /**
  * Cloudflare Pages Functions —— 玩家共创数据云端 API (/api/ugc/*)
- * 支持：
- * - 玩家给自己家做标注（卡通头像 + 家庭/门牌称呼 + 回忆信息 + 坐标）
- * - 玩家在大院添置小物件（白杨树、绿草坪、复古垃圾桶、长椅、小花坛、石桌石凳、路灯、停放二八大杠）
- * - 管理员后台管理：屏蔽/恢复（hidden: true/false）与彻底删除（DELETE）
+ * 权限体系：
+ * - 创建（POST）：返回一次专属 editToken（前端保存在创建者本机 localStorage，GET 接口严禁回显）；
+ * - 自己修改（PUT）/ 自己删除（DELETE）：校验请求头 X-Owner-Token === item.editToken（或管理员 Bearer Token）；
+ * - 屏蔽/恢复（POST .../hide）：仅管理员 Bearer Token 可操作。
  *
  * 路由：
- *   GET    /api/ugc               读取全院可见的玩家标注与小物件（管理员可含已屏蔽项）
- *   POST   /api/ugc/home          玩家提交「我家标注」
- *   POST   /api/ugc/prop          玩家提交「大院小物件」
- *   POST   /api/ugc/home/:id/hide 管理员屏蔽/恢复家庭标注
- *   DELETE /api/ugc/home/:id      管理员彻底删除家庭标注
- *   POST   /api/ugc/prop/:id/hide 管理员屏蔽/恢复小物件
- *   DELETE /api/ugc/prop/:id      管理员彻底删除小物件
+ *   GET    /api/ugc                读取全院可见的玩家标注与小物件（脱敏隐藏 editToken）
+ *   POST   /api/ugc/home           玩家创建「我家标注」，返回 { ok, item, editToken }
+ *   PUT    /api/ugc/home/:id       创建者本人或管理员修改「我家标注」
+ *   DELETE /api/ugc/home/:id       创建者本人或管理员删除「我家标注」
+ *   POST   /api/ugc/home/:id/hide  管理员屏蔽/恢复
+ *   POST   /api/ugc/prop           玩家添置「大院小物件」，返回 { ok, item, editToken }
+ *   PUT    /api/ugc/prop/:id       创建者本人或管理员修改「大院小物件」
+ *   DELETE /api/ugc/prop/:id       创建者本人或管理员删除「大院小物件」
+ *   POST   /api/ugc/prop/:id/hide  管理员屏蔽/恢复
  */
 
 const UGC_KV_KEY = 'community:ugc:v1';
 
 const ALLOWED_PROP_TYPES = new Set([
-  'ugc_poplar',    // 白杨树
-  'ugc_lawn',      // 绿草坪
-  'ugc_trashbin',  // 复古垃圾桶
-  'ugc_bench',     // 院子长椅
-  'ugc_flowerbed', // 红砖小花坛
-  'ugc_stonetable',// 乘凉石桌石凳
-  'ugc_lamp',      // 老式暖光路灯
-  'ugc_bike'       // 停放二八大杠
+  'ugc_poplar', 'ugc_lawn', 'ugc_trashbin', 'ugc_bench',
+  'ugc_flowerbed', 'ugc_stonetable', 'ugc_lamp', 'ugc_bike'
 ]);
 
 const ALLOWED_AVATARS = new Set([
@@ -94,6 +90,18 @@ async function verifyAdminRequest(request, secret) {
   }
 }
 
+function stripPrivateFields(item) {
+  if (!item || typeof item !== 'object') return item;
+  const { editToken, ...pub } = item;
+  return pub;
+}
+
+function isOwnerMatch(request, item) {
+  if (!item || !item.editToken) return false;
+  const supplied = (request.headers.get('X-Owner-Token') || '').trim();
+  return Boolean(supplied && supplied === item.editToken);
+}
+
 async function loadUgc(kv) {
   const empty = { homes: [], props: [] };
   if (!kv) return empty;
@@ -117,8 +125,7 @@ async function saveUgc(kv, data) {
 
 function clampUV(v) {
   const n = Number(v);
-  if (!Number.isFinite(n)) return null;
-  if (n < 0.03 || n > 0.98) return null;
+  if (!Number.isFinite(n) || n < 0.03 || n > 0.98) return null;
   return +n.toFixed(4);
 }
 
@@ -131,19 +138,16 @@ export async function onRequest(context) {
   const rawPath = params && params.path ? params.path : [];
   const segs = Array.isArray(rawPath) ? rawPath.filter(Boolean) : (rawPath ? [rawPath] : []);
 
-  // 1) GET /api/ugc — 读取全院玩家标注与小物件
+  // 1) GET /api/ugc — 永远剥离 editToken，不泄露给他人
   if (method === 'GET' && segs.length === 0) {
     const isAdmin = await verifyAdminRequest(request, adminPassword);
     const data = await loadUgc(kv);
-    return jsonResponse({
-      ok: true,
-      isAdmin,
-      homes: isAdmin ? data.homes : data.homes.filter((h) => !h.hidden),
-      props: isAdmin ? data.props : data.props.filter((p) => !p.hidden)
-    }, 200);
+    const homes = (isAdmin ? data.homes : data.homes.filter((h) => !h.hidden)).map(stripPrivateFields);
+    const props = (isAdmin ? data.props : data.props.filter((p) => !p.hidden)).map(stripPrivateFields);
+    return jsonResponse({ ok: true, isAdmin, homes, props }, 200);
   }
 
-  // 2) POST /api/ugc/home — 玩家标注自己的家（卡通头像 + 称呼/门牌 + 回忆信息）
+  // 2) POST /api/ugc/home — 玩家创建「我家标注」，签发专属 editToken
   if (method === 'POST' && segs.length === 1 && segs[0] === 'home') {
     try {
       const body = await request.json();
@@ -155,25 +159,16 @@ export async function onRequest(context) {
       const v = clampUV(body.v);
       const buildingName = String(body.buildingName || '').trim().slice(0, 40);
 
-      if (u === null || v === null) {
-        return jsonResponse({ ok: false, error: '请在大院地图内点选位置' }, 400);
-      }
-      if (name.length < 1 || name.length > 20) {
-        return jsonResponse({ ok: false, error: '请填写称呼或姓名（1~20字）' }, 400);
-      }
-      if (address.length > 24) {
-        return jsonResponse({ ok: false, error: '门牌/排号最多 24 字' }, 400);
-      }
-      if (story.length > 300) {
-        return jsonResponse({ ok: false, error: '家庭简介最多 300 字' }, 400);
-      }
+      if (u === null || v === null) return jsonResponse({ ok: false, error: '请在大院地图内点选位置' }, 400);
+      if (name.length < 1 || name.length > 20) return jsonResponse({ ok: false, error: '请填写称呼或姓名（1~20字）' }, 400);
+      if (address.length > 24) return jsonResponse({ ok: false, error: '门牌/排号最多 24 字' }, 400);
+      if (story.length > 300) return jsonResponse({ ok: false, error: '家庭简介最多 300 字' }, 400);
 
       const data = await loadUgc(kv);
-      if (data.homes.length >= 600) {
-        return jsonResponse({ ok: false, error: '大院家庭标注已满，请联系管理员整理' }, 400);
-      }
+      if (data.homes.length >= 600) return jsonResponse({ ok: false, error: '大院家庭标注已满，请联系管理员整理' }, 400);
 
       const rand = toBase64Url(crypto.getRandomValues(new Uint8Array(4)));
+      const editToken = toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
       const item = {
         id: `home_${Date.now()}_${rand}`,
         name,
@@ -185,18 +180,19 @@ export async function onRequest(context) {
         y: Math.max(0, Math.min(25, Number(body.y) || 4.5)),
         buildingName,
         createdAt: formatNowBeijing(),
-        hidden: false
+        hidden: false,
+        editToken
       };
 
       data.homes.unshift(item);
       await saveUgc(kv, data);
-      return jsonResponse({ ok: true, item }, 201);
+      return jsonResponse({ ok: true, item: stripPrivateFields(item), editToken }, 201);
     } catch (err) {
       return jsonResponse({ ok: false, error: err.message || '标注保存失败' }, 400);
     }
   }
 
-  // 3) POST /api/ugc/prop — 玩家在大院添置小物件（树木/草坪/垃圾桶/长椅等）
+  // 3) POST /api/ugc/prop — 玩家添置小物件，签发专属 editToken
   if (method === 'POST' && segs.length === 1 && segs[0] === 'prop') {
     try {
       const body = await request.json();
@@ -207,19 +203,14 @@ export async function onRequest(context) {
       const v = clampUV(body.v);
       const rot = Number.isFinite(Number(body.rot)) ? +Number(body.rot).toFixed(3) : 0;
 
-      if (!ALLOWED_PROP_TYPES.has(propType)) {
-        return jsonResponse({ ok: false, error: '不支持的小物件类型' }, 400);
-      }
-      if (u === null || v === null) {
-        return jsonResponse({ ok: false, error: '请在大院地面内点选放置位置' }, 400);
-      }
+      if (!ALLOWED_PROP_TYPES.has(propType)) return jsonResponse({ ok: false, error: '不支持的小物件类型' }, 400);
+      if (u === null || v === null) return jsonResponse({ ok: false, error: '请在大院地面内点选放置位置' }, 400);
 
       const data = await loadUgc(kv);
-      if (data.props.length >= 400) {
-        return jsonResponse({ ok: false, error: '大院小物件数量已达上限' }, 400);
-      }
+      if (data.props.length >= 400) return jsonResponse({ ok: false, error: '大院小物件数量已达上限' }, 400);
 
       const rand = toBase64Url(crypto.getRandomValues(new Uint8Array(4)));
+      const editToken = toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
       const item = {
         id: `uprop_${Date.now()}_${rand}`,
         propType,
@@ -229,38 +220,99 @@ export async function onRequest(context) {
         v,
         rot,
         createdAt: formatNowBeijing(),
-        hidden: false
+        hidden: false,
+        editToken
       };
 
       data.props.unshift(item);
       await saveUgc(kv, data);
-      return jsonResponse({ ok: true, item }, 201);
+      return jsonResponse({ ok: true, item: stripPrivateFields(item), editToken }, 201);
     } catch (err) {
       return jsonResponse({ ok: false, error: err.message || '放置失败' }, 400);
     }
   }
 
-  // 4) 管理员屏蔽/恢复 或 删除家庭标注与小物件
+  // 4) 单条记录操作：屏蔽/恢复（仅管理员）、修改/删除（创建者本人或管理员）
   if ((segs[0] === 'home' || segs[0] === 'prop') && segs.length >= 2) {
-    if (!(await verifyAdminRequest(request, adminPassword))) {
-      return jsonResponse({ ok: false, error: '仅管理员可执行屏蔽或删除操作' }, 401);
-    }
-    const listKey = segs[0] === 'home' ? 'homes' : 'props';
+    const kind = segs[0];
+    const listKey = kind === 'home' ? 'homes' : 'props';
     const id = segs[1];
-    const data = await loadUgc(kv);
-    const list = data[listKey];
-    const idx = list.findIndex((x) => x.id === id);
-    if (idx < 0) return jsonResponse({ ok: false, error: '未找到对应记录' }, 404);
+    const isAdmin = await verifyAdminRequest(request, adminPassword);
 
+    // 4a) 管理员屏蔽 / 恢复
     if (method === 'POST' && segs.length === 3 && segs[2] === 'hide') {
+      if (!isAdmin) return jsonResponse({ ok: false, error: '仅管理员可屏蔽或恢复' }, 401);
+      const data = await loadUgc(kv);
+      const target = data[listKey].find((x) => x.id === id);
+      if (!target) return jsonResponse({ ok: false, error: '未找到对应记录' }, 404);
       const body = await request.json().catch(() => ({}));
-      list[idx].hidden = typeof body.hidden === 'boolean' ? body.hidden : !list[idx].hidden;
+      target.hidden = typeof body.hidden === 'boolean' ? body.hidden : !target.hidden;
       await saveUgc(kv, data);
-      return jsonResponse({ ok: true, item: list[idx] }, 200);
+      return jsonResponse({ ok: true, item: stripPrivateFields(target) }, 200);
     }
 
+    const data = await loadUgc(kv);
+    const idx = data[listKey].findIndex((x) => x.id === id);
+    if (idx < 0) return jsonResponse({ ok: false, error: '未找到对应记录' }, 404);
+    const target = data[listKey][idx];
+
+    const canEdit = isAdmin || isOwnerMatch(request, target);
+    if (!canEdit) {
+      return jsonResponse({ ok: false, error: '仅本人创建设备或管理员可修改、删除该项' }, 403);
+    }
+
+    // 4b) 修改（PUT）
+    if (method === 'PUT' && segs.length === 2) {
+      try {
+        const body = await request.json();
+        if (kind === 'home') {
+          const name = String(body.name ?? target.name).trim();
+          const address = String(body.address ?? target.address ?? '').trim();
+          const story = String(body.story ?? target.story ?? '').trim();
+          if (name.length < 1 || name.length > 20) return jsonResponse({ ok: false, error: '称呼需为 1~20 字' }, 400);
+          if (address.length > 24) return jsonResponse({ ok: false, error: '门牌最多 24 字' }, 400);
+          if (story.length > 300) return jsonResponse({ ok: false, error: '简介最多 300 字' }, 400);
+
+          target.name = name;
+          target.address = address;
+          target.story = story;
+          if (body.avatar && ALLOWED_AVATARS.has(body.avatar)) target.avatar = body.avatar;
+          const nu = body.u !== undefined ? clampUV(body.u) : null;
+          const nv = body.v !== undefined ? clampUV(body.v) : null;
+          if (nu !== null && nv !== null) {
+            target.u = nu;
+            target.v = nv;
+          }
+          if (body.y !== undefined && Number.isFinite(Number(body.y))) {
+            target.y = Math.max(0, Math.min(25, Number(body.y)));
+          }
+          if (body.buildingName !== undefined) {
+            target.buildingName = String(body.buildingName || '').trim().slice(0, 40);
+          }
+          target.updatedAt = formatNowBeijing();
+        } else {
+          if (body.propType && ALLOWED_PROP_TYPES.has(body.propType)) target.propType = body.propType;
+          if (body.author !== undefined) target.author = String(body.author || '').trim().slice(0, 18) || '热心老街坊';
+          if (body.note !== undefined) target.note = String(body.note || '').trim().slice(0, 60);
+          if (body.rot !== undefined && Number.isFinite(Number(body.rot))) target.rot = +Number(body.rot).toFixed(3);
+          const nu = body.u !== undefined ? clampUV(body.u) : null;
+          const nv = body.v !== undefined ? clampUV(body.v) : null;
+          if (nu !== null && nv !== null) {
+            target.u = nu;
+            target.v = nv;
+          }
+          target.updatedAt = formatNowBeijing();
+        }
+        await saveUgc(kv, data);
+        return jsonResponse({ ok: true, item: stripPrivateFields(target) }, 200);
+      } catch (err) {
+        return jsonResponse({ ok: false, error: err.message || '修改失败' }, 400);
+      }
+    }
+
+    // 4c) 删除（DELETE）
     if (method === 'DELETE' && segs.length === 2) {
-      list.splice(idx, 1);
+      data[listKey].splice(idx, 1);
       await saveUgc(kv, data);
       return jsonResponse({ ok: true }, 200);
     }
