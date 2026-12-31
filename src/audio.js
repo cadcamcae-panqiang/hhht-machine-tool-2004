@@ -30,105 +30,110 @@ function noteToFreq(note) {
 const TRACKS = [
   {
     id: 'laoyuan_folk',
-    title: '老院记事 · 民谣吉他与口琴',
-    subtitle: '原创温暖叙事指弹木吉他 · 复音口琴',
-    bpm: 76,
-    guitarStyle: 'folk_fingerpick',
+    title: '老院记事 · 民谣室内乐',
+    subtitle: '指弹与扫弦吉他 · 复音口琴 · 轻箱鼓 · 暖弦乐',
+    bpm: 84,
     melody: [
-      // 前奏（4小节纯民谣指弹木吉他 + 白杨树叶微风）
-      ['R', 4], ['R', 4], ['R', 4], ['R', 4],
+      // 【Intro 前奏 4 小节 = 16 拍】清澈高音吉他泛音独奏，清晨阳光洒进红砖小院
+      ['B4', 1, { inst: 'bell', vel: 0.72 }], ['D5', 0.5, { inst: 'bell', vel: 0.76 }], ['G5', 1.5, { inst: 'bell', vel: 0.85 }], ['F#5', 1, { inst: 'bell', vel: 0.74 }],
+      ['E5', 0.5, { inst: 'bell', vel: 0.75 }], ['D5', 1, { inst: 'bell', vel: 0.72 }], ['A4', 1.5, { inst: 'bell', vel: 0.70 }], ['B4', 1, { inst: 'bell', vel: 0.70 }],
+      ['G4', 0.5, { inst: 'bell', vel: 0.68 }], ['B4', 0.5, { inst: 'bell', vel: 0.74 }], ['E5', 1.5, { inst: 'bell', vel: 0.84 }], ['D5', 0.5, { inst: 'bell', vel: 0.75 }], ['B4', 1, { inst: 'bell', vel: 0.72 }],
+      ['A4', 2, { inst: 'bell', vel: 0.76 }], ['R', 1.5], ['D4', 0.5, { vel: 0.72 }],
 
-      // A1 主歌（口琴中音区轻声娓娓道来，G 大调下行低音温暖回忆）
-      ['D4', 0.5], ['G4', 1], ['A4', 0.5], ['B4', 1.5], ['A4', 0.5],
-      ['A4', 1], ['G4', 0.5], ['F#4', 0.5], ['D4', 2],
-      ['E4', 0.5], ['G4', 1], ['A4', 0.5], ['B4', 1], ['D5', 1],
-      ['B4', 1.5], ['A4', 0.5], ['F#4', 1.5], ['R', 0.5],
-      ['E4', 0.5], ['G4', 1], ['C5', 1], ['B4', 0.5], ['A4', 1],
-      ['G4', 1.5], ['A4', 0.5], ['B4', 1.5], ['G4', 0.5],
-      ['A4', 1], ['B4', 0.5], ['C5', 0.5], ['B4', 1], ['A4', 1],
-      ['A4', 2.5], ['R', 1.5],
+      // 【Verse A1 主歌 8 小节 = 32 拍】复音口琴中音区轻声倾诉，灵动切分 + 温柔倚音
+      ['G4', 0.75, { vel: 0.80 }], ['A4', 0.25, { vel: 0.78 }], ['B4', 1, { vel: 0.88, grace: 'A4' }], ['D5', 0.5, { vel: 0.90 }], ['B4', 1, { vel: 0.84 }], ['A4', 0.5, { vel: 0.78 }],
+      ['A4', 1.5, { vel: 0.84 }], ['G4', 0.5, { vel: 0.78 }], ['F#4', 1, { vel: 0.80 }], ['D4', 1, { vel: 0.74 }],
+      ['E4', 0.5, { vel: 0.76 }], ['G4', 0.5, { vel: 0.82 }], ['B4', 1.5, { vel: 0.90, grace: 'A4' }], ['A4', 0.5, { vel: 0.82 }], ['G4', 1, { vel: 0.80 }],
+      ['F#4', 1.5, { vel: 0.82 }], ['A4', 0.5, { vel: 0.84 }], ['B4', 1.5, { vel: 0.86 }], ['R', 0.5],
+      ['E4', 0.5, { vel: 0.78 }], ['G4', 0.5, { vel: 0.84 }], ['C5', 1.25, { vel: 0.92, grace: 'B4' }], ['B4', 0.25, { vel: 0.82 }], ['A4', 0.5, { vel: 0.82 }], ['G4', 1, { vel: 0.80 }],
+      ['B4', 1.5, { vel: 0.88 }], ['D5', 0.5, { vel: 0.90 }], ['B4', 1.25, { vel: 0.84 }], ['G4', 0.75, { vel: 0.78 }],
+      ['A4', 0.5, { vel: 0.80 }], ['C5', 1, { vel: 0.88 }], ['B4', 0.5, { vel: 0.84 }], ['A4', 1, { vel: 0.82 }], ['G4', 1, { vel: 0.78 }],
+      ['A4', 2.5, { vel: 0.88, grace: 'G4' }], ['R', 1], ['D4', 0.5, { vel: 0.75 }],
 
-      // A2 主歌变奏（加入柔和回望与情感递进）
-      ['D4', 0.5], ['G4', 1], ['B4', 0.5], ['D5', 1.5], ['B4', 0.5],
-      ['A4', 1.5], ['B4', 0.5], ['A4', 1], ['F#4', 1],
-      ['G4', 0.5], ['B4', 1], ['D5', 0.5], ['E5', 1.5], ['D5', 0.5],
-      ['B4', 1], ['A4', 1], ['F#4', 1.5], ['R', 0.5],
-      ['G4', 0.5], ['C5', 1], ['E5', 0.5], ['D5', 1], ['C5', 1],
-      ['B4', 1], ['A4', 1], ['G4', 0.5], ['A4', 1.5],
-      ['G4', 3], ['R', 1],
-      ['R', 2], ['G4', 0.5], ['A4', 0.5], ['B4', 1],
+      // 【Verse A2 主歌二段 8 小节 = 32 拍】木箱鼓轻拍进入，旋律跃动上扬、充满老厂大院生气
+      ['G4', 0.5, { vel: 0.84 }], ['B4', 0.5, { vel: 0.88 }], ['D5', 1.25, { vel: 0.96, grace: 'C5' }], ['E5', 0.25, { vel: 0.92 }], ['D5', 0.5, { vel: 0.90 }], ['B4', 1, { vel: 0.86 }],
+      ['A4', 0.75, { vel: 0.86 }], ['B4', 0.25, { vel: 0.86 }], ['A4', 1, { vel: 0.84 }], ['F#4', 1, { vel: 0.82 }], ['D4', 1, { vel: 0.78 }],
+      ['G4', 0.5, { vel: 0.84 }], ['B4', 0.5, { vel: 0.88 }], ['E5', 1.5, { vel: 0.98, grace: 'D5' }], ['D5', 0.5, { vel: 0.90 }], ['B4', 1, { vel: 0.86 }],
+      ['D5', 1, { vel: 0.92 }], ['B4', 0.5, { vel: 0.86 }], ['A4', 0.5, { vel: 0.84 }], ['F#4', 1.5, { vel: 0.82 }], ['R', 0.5],
+      ['G4', 0.5, { vel: 0.86 }], ['C5', 0.5, { vel: 0.92 }], ['E5', 1, { vel: 0.98 }], ['D5', 0.5, { vel: 0.92 }], ['C5', 0.5, { vel: 0.88 }], ['B4', 1, { vel: 0.86 }],
+      ['A4', 0.5, { vel: 0.86 }], ['B4', 0.5, { vel: 0.88 }], ['D5', 1.5, { vel: 0.94 }], ['C5', 0.5, { vel: 0.88 }], ['A4', 1, { vel: 0.84 }],
+      ['G4', 2.5, { vel: 0.90 }], ['R', 1.5],
+      ['R', 1.5], ['G4', 0.5, { vel: 0.86 }], ['A4', 0.5, { vel: 0.90 }], ['B4', 0.5, { vel: 0.94 }], ['D5', 1, { vel: 0.98 }],
 
-      // B1 副歌（高音区深情舒展，思念故土与旧日亲人）
-      ['C5', 1.5], ['D5', 0.5], ['E5', 1.5], ['D5', 0.5],
-      ['D5', 1], ['B4', 0.5], ['A4', 0.5], ['A4', 2],
-      ['B4', 1.5], ['D5', 0.5], ['F#5', 1.5], ['E5', 0.5],
-      ['D5', 1], ['B4', 1], ['G4', 1.5], ['R', 0.5],
-      ['A4', 0.5], ['C5', 1], ['E5', 0.5], ['D5', 1], ['C5', 1],
-      ['B4', 1], ['A4', 0.5], ['G4', 0.5], ['A4', 2],
-      ['B4', 1.5], ['A4', 0.5], ['G4', 2],
-      ['R', 2], ['B4', 0.5], ['C5', 0.5], ['D5', 1],
+      // 【Chorus B 副歌 12 小节 = 48 拍】全乐队民谣扫弦 + 暖弦乐 + 箱鼓！高音区深情绽放 + Cm6 催泪转折
+      ['E5', 1.5, { vel: 1.04, grace: 'D5' }], ['G5', 0.5, { vel: 1.08 }], ['E5', 1, { vel: 1.00 }], ['D5', 0.5, { vel: 0.94 }], ['C5', 0.5, { vel: 0.92 }],
+      ['D5', 1.25, { vel: 1.02 }], ['E5', 0.25, { vel: 0.98 }], ['D5', 0.5, { vel: 0.96 }], ['A4', 2, { vel: 0.92 }],
+      ['B4', 0.5, { vel: 0.92 }], ['D5', 0.5, { vel: 0.98 }], ['F#5', 1.5, { vel: 1.06, grace: 'E5' }], ['E5', 0.5, { vel: 1.00 }], ['D5', 1, { vel: 0.96 }],
+      ['B4', 1.5, { vel: 0.94 }], ['A4', 0.5, { vel: 0.88 }], ['G4', 1.5, { vel: 0.88 }], ['R', 0.5],
+      ['A4', 0.5, { vel: 0.90 }], ['C5', 0.5, { vel: 0.96 }], ['E5', 1.5, { vel: 1.04, grace: 'D5' }], ['D5', 0.5, { vel: 0.96 }], ['C5', 1, { vel: 0.94 }],
+      ['D5', 1, { vel: 1.00 }], ['E5', 0.5, { vel: 1.02 }], ['F#5', 0.5, { vel: 1.04 }], ['D5', 2, { vel: 0.98 }],
+      ['G5', 1.5, { vel: 1.10, grace: 'F#5' }], ['F#5', 0.5, { vel: 1.02 }], ['E5', 1, { vel: 1.00 }], ['D5', 1, { vel: 0.96 }],
+      ['D5', 2, { vel: 0.96 }], ['R', 0.5], ['B4', 0.5, { vel: 0.92 }], ['C5', 0.5, { vel: 0.96 }], ['D5', 0.5, { vel: 1.00 }],
+      // Cm6 经典怀旧神来之笔：降三音 Eb5 温柔触动心弦！
+      ['E5', 1.5, { vel: 1.06 }], ['G5', 0.5, { vel: 1.08 }], ['A5', 1, { vel: 1.10 }], ['G5', 1, { vel: 1.02 }],
+      ['G5', 1, { vel: 1.02 }], ['Eb5', 1.5, { vel: 1.04, grace: 'D5' }], ['D5', 0.5, { vel: 0.94 }], ['C5', 1, { vel: 0.92 }],
+      ['B4', 1, { vel: 0.92 }], ['D5', 1, { vel: 0.98 }], ['G5', 1.5, { vel: 1.04 }], ['D5', 0.5, { vel: 0.92 }],
+      ['A4', 1, { vel: 0.90 }], ['B4', 0.5, { vel: 0.92 }], ['C5', 0.5, { vel: 0.94 }], ['A4', 2, { vel: 0.90 }],
 
-      // B2 副歌温情收束
-      ['E5', 1.5], ['D5', 0.5], ['C5', 1], ['E5', 1],
-      ['D5', 1.5], ['C5', 0.5], ['A4', 2],
-      ['B4', 1], ['D5', 1], ['E5', 1], ['D5', 1],
-      ['B4', 2.5], ['G4', 0.5], ['A4', 1],
-      ['C5', 1], ['B4', 0.5], ['A4', 0.5], ['G4', 1], ['E4', 1],
-      ['F#4', 1], ['G4', 0.5], ['A4', 1.5], ['B4', 1],
-      ['G4', 3.5], ['R', 0.5],
-      ['R', 4],
+      // 【Bridge 桥段 4 小节 = 16 拍】鼓点骤歇，动静反差，黄昏回望悠长深情
+      ['B4', 2, { vel: 0.86, grace: 'A4' }], ['G4', 1, { vel: 0.80 }], ['E4', 1, { vel: 0.78 }],
+      ['F#4', 1.5, { vel: 0.82 }], ['A4', 0.5, { vel: 0.84 }], ['B4', 2, { vel: 0.86 }],
+      ['C5', 1.5, { vel: 0.88 }], ['D5', 0.5, { vel: 0.90 }], ['E5', 1.5, { vel: 0.92 }], ['C5', 0.5, { vel: 0.84 }],
+      ['D5', 3, { vel: 0.90 }], ['R', 1],
 
-      // 尾声（落回温暖主音，融入大院风声）
-      ['E4', 1], ['G4', 1], ['B4', 2],
-      ['A4', 2], ['F#4', 2],
-      ['G4', 3], ['R', 1]
+      // 【Outro 尾声 4 小节 = 16 拍】口琴渐轻收束，最后两小节泛音散入白杨微风
+      ['E5', 1, { vel: 0.80 }], ['D5', 0.5, { vel: 0.76 }], ['C5', 0.5, { vel: 0.74 }], ['B4', 2, { vel: 0.78 }],
+      ['A4', 1.5, { vel: 0.74 }], ['G4', 0.5, { vel: 0.72 }], ['F#4', 2, { vel: 0.72 }],
+      ['G4', 2, { vel: 0.74 }], ['D5', 1, { inst: 'bell', vel: 0.70 }], ['G5', 1, { inst: 'bell', vel: 0.74 }],
+      ['B5', 2, { inst: 'bell', vel: 0.65 }], ['R', 2]
     ],
     chords: [
-      // 前奏 4 小节（G -> D/F# -> Em7 -> Bm7）
-      [['G2', 'D3', 'G3', 'B3'], 4],
-      [['F#2', 'D3', 'A3', 'D4'], 4],
-      [['E2', 'B2', 'G3', 'D4'], 4],
-      [['B2', 'F#3', 'A3', 'D4'], 4],
-      // A1 8 小节
-      [['G2', 'D3', 'G3', 'B3'], 4],
-      [['F#2', 'D3', 'A3', 'D4'], 4],
-      [['E2', 'B2', 'G3', 'D4'], 4],
-      [['B2', 'F#3', 'A3', 'D4'], 4],
-      [['C3', 'G3', 'C4', 'E4'], 4],
-      [['B2', 'G3', 'B3', 'D4'], 4],
-      [['A2', 'E3', 'G3', 'C4'], 4],
-      [['D3', 'A3', 'C4', 'F#4'], 4],
-      // A2 8 小节
-      [['G2', 'D3', 'G3', 'B3'], 4],
-      [['F#2', 'D3', 'A3', 'D4'], 4],
-      [['E2', 'B2', 'G3', 'D4'], 4],
-      [['B2', 'F#3', 'A3', 'D4'], 4],
-      [['C3', 'G3', 'C4', 'E4'], 4],
-      [['D3', 'A3', 'D4', 'F#4'], 4],
-      [['G2', 'D3', 'G3', 'B3'], 4],
-      [['G2', 'D3', 'F3', 'B3'], 4],
-      // B1 8 小节
-      [['C3', 'G3', 'C4', 'E4'], 4],
-      [['D3', 'A3', 'D4', 'F#4'], 4],
-      [['B2', 'F#3', 'A3', 'D4'], 4],
-      [['E2', 'B2', 'G3', 'D4'], 4],
-      [['A2', 'E3', 'G3', 'C4'], 4],
-      [['D3', 'A3', 'C4', 'F#4'], 4],
-      [['G2', 'D3', 'G3', 'B3'], 4],
-      [['G2', 'D3', 'F3', 'B3'], 4],
-      // B2 8 小节
-      [['C3', 'G3', 'C4', 'E4'], 4],
-      [['D3', 'A3', 'D4', 'F#4'], 4],
-      [['B2', 'F#3', 'A3', 'D4'], 4],
-      [['E2', 'B2', 'G3', 'D4'], 4],
-      [['A2', 'E3', 'G3', 'C4'], 4],
-      [['D3', 'A3', 'C4', 'F#4'], 4],
-      [['G2', 'D3', 'G3', 'B3'], 4],
-      [['G2', 'D3', 'G3', 'B3'], 4],
-      // 尾声 3 小节
-      [['C3', 'G3', 'B3', 'E4'], 4],
-      [['D3', 'A3', 'C4', 'F#4'], 4],
-      [['G2', 'D3', 'G3', 'B3'], 4]
+      // Intro 4 小节
+      [['G2', 'D3', 'G3', 'B3', 'D4'], 4, 'intro'],
+      [['F#2', 'D3', 'A3', 'D4', 'F#4'], 4, 'intro'],
+      [['E2', 'B2', 'G3', 'B3', 'D4'], 4, 'intro'],
+      [['D2', 'A2', 'D3', 'G3', 'A3'], 4, 'intro'],
+      // Verse A1 8 小节（指弹 + 暖木贝斯）
+      [['G2', 'D3', 'G3', 'B3', 'D4'], 4, 'verse'],
+      [['F#2', 'D3', 'A3', 'D4', 'F#4'], 4, 'verse'],
+      [['E2', 'B2', 'G3', 'B3', 'D4'], 4, 'verse'],
+      [['B2', 'F#3', 'A3', 'D4', 'F#4'], 4, 'verse'],
+      [['C3', 'G3', 'C4', 'E4', 'G4'], 4, 'verse'],
+      [['B2', 'G3', 'B3', 'D4', 'G4'], 4, 'verse'],
+      [['A2', 'E3', 'G3', 'C4', 'E4'], 4, 'verse'],
+      [['D2', 'A2', 'D3', 'F#3', 'C4'], 4, 'verse'],
+      // Verse A2 8 小节（加入轻箱鼓律动）
+      [['G2', 'D3', 'G3', 'B3', 'D4'], 4, 'verse_groove'],
+      [['F#2', 'D3', 'A3', 'D4', 'F#4'], 4, 'verse_groove'],
+      [['E2', 'B2', 'G3', 'B3', 'D4'], 4, 'verse_groove'],
+      [['B2', 'F#3', 'A3', 'D4', 'F#4'], 4, 'verse_groove'],
+      [['C3', 'G3', 'C4', 'E4', 'G4'], 4, 'verse_groove'],
+      [['D2', 'A2', 'D3', 'F#3', 'A3'], 4, 'verse_groove'],
+      [['G2', 'D3', 'G3', 'B3', 'D4'], 4, 'verse_groove'],
+      [['G2', 'D3', 'F3', 'B3', 'D4'], 4, 'verse_groove'],
+      // Chorus B 12 小节（全乐队扫弦 + 暖弦乐 + 箱鼓高潮！）
+      [['C3', 'G3', 'C4', 'E4', 'G4'], 4, 'chorus'],
+      [['D2', 'A2', 'D3', 'F#3', 'A3'], 4, 'chorus'],
+      [['B2', 'F#3', 'A3', 'D4', 'F#4'], 4, 'chorus'],
+      [['E2', 'B2', 'G3', 'B3', 'D4'], 4, 'chorus'],
+      [['A2', 'E3', 'G3', 'C4', 'E4'], 4, 'chorus'],
+      [['D2', 'A2', 'D3', 'F#3', 'C4'], 4, 'chorus'],
+      [['G2', 'D3', 'G3', 'B3', 'D4'], 4, 'chorus'],
+      [['G2', 'D3', 'F3', 'B3', 'D4'], 4, 'chorus'],
+      [['C3', 'G3', 'C4', 'E4', 'G4'], 4, 'chorus'],
+      [['C3', 'G3', 'A3', 'Eb4', 'G4'], 4, 'chorus'],
+      [['B2', 'G3', 'B3', 'D4', 'G4'], 4, 'chorus'],
+      [['D2', 'A2', 'D3', 'F#3', 'C4'], 4, 'chorus'],
+      // Bridge 4 小节（撤鼓留弦乐与清澈指弹，强动静对比）
+      [['E2', 'B2', 'G3', 'B3', 'D4'], 4, 'bridge'],
+      [['B2', 'F#3', 'A3', 'D4', 'F#4'], 4, 'bridge'],
+      [['C3', 'G3', 'C4', 'E4', 'G4'], 4, 'bridge'],
+      [['D2', 'A2', 'D3', 'G3', 'A3'], 4, 'bridge'],
+      // Outro 4 小节（温暖慢琶音散入风声）
+      [['C3', 'G3', 'B3', 'E4'], 4, 'outro'],
+      [['D2', 'A2', 'D3', 'F#3', 'C4'], 4, 'outro'],
+      [['G2', 'D3', 'G3', 'B3', 'D4'], 4, 'outro'],
+      [['G2', 'D3', 'G3', 'B3', 'G4'], 4, 'outro']
     ]
   },
   {
@@ -429,41 +434,40 @@ export function createNostalgiaAudioController({ showToast }) {
   }
 
   /**
-   * 播放一个「24孔复古复音口琴」单音（双簧片微失谐颤音 + 口腔共振峰 + 起吹气息 + 长音手颤）
+   * 播放一个「24孔复古复音口琴」单音（支持力度动态 vel 与装饰倚音滑入 graceFreq）
    */
-  function playHarmonicaNote(freq, startTime, duration) {
+  function playHarmonicaNote(freq, startTime, duration, vel = 0.9, graceFreq = 0) {
     if (!ctx || !freq || duration <= 0.04) return;
     const now = startTime;
     const end = now + duration;
 
     const noteGain = ctx.createGain();
     // 复音口琴柔和起吹与气息收尾包络
-    const atk = Math.min(0.11, duration * 0.24);
+    const atk = Math.min(0.095, duration * 0.22);
     const rel = Math.min(0.18, duration * 0.28);
-    const peak = 0.24;
+    const peak = 0.22 * Math.max(0.45, Math.min(1.2, vel));
 
     noteGain.gain.setValueAtTime(0.0001, now);
     noteGain.gain.linearRampToValueAtTime(peak, now + atk);
     noteGain.gain.setValueAtTime(peak * 0.88, Math.max(now + atk + 0.01, end - rel));
     noteGain.gain.exponentialRampToValueAtTime(0.0001, end + 0.04);
 
-    // 口腔与铜簧共鸣腔滤波（去掉刺耳电子高频，保留温暖口琴声）
+    // 口腔与铜簧共鸣腔滤波（力度越大音色略明亮，副歌更有穿透力）
     const formant = ctx.createBiquadFilter();
     formant.type = 'bandpass';
-    formant.frequency.setValueAtTime(Math.min(1850, Math.max(760, freq * 1.95)), now);
+    formant.frequency.setValueAtTime(Math.min(2050, Math.max(760, freq * (1.85 + vel * 0.18))), now);
     formant.Q.value = 1.35;
 
     const warmth = ctx.createBiquadFilter();
     warmth.type = 'lowpass';
-    warmth.frequency.setValueAtTime(2200, now);
+    warmth.frequency.setValueAtTime(1950 + vel * 550, now);
     warmth.Q.value = 0.7;
 
-    // 主干连接
     warmth.connect(noteGain);
     formant.connect(noteGain);
     noteGain.connect(musicGain);
 
-    // 双簧片振荡器（相差 +7.5 cents，形成标志性复音口琴温柔颤音！）
+    // 双簧片振荡器（相差 +7.8 cents，形成标志性复音口琴温柔颤音！）
     const osc1 = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
     const oscSub = ctx.createOscillator();
@@ -471,13 +475,16 @@ export function createNostalgiaAudioController({ showToast }) {
     osc2.type = 'sawtooth';
     oscSub.type = 'triangle';
 
-    // 极轻的起音微弯滑入（模拟嘴唇含孔起吹的复古人情味）
-    osc1.frequency.setValueAtTime(freq * 0.994, now);
-    osc1.frequency.exponentialRampToValueAtTime(freq, now + 0.055);
-    osc2.frequency.setValueAtTime(freq * 0.994, now);
-    osc2.frequency.exponentialRampToValueAtTime(freq, now + 0.055);
+    // 倚音自然滑入或极轻起音微弯（极大增强真人吹奏的灵动感）
+    const startF = graceFreq && graceFreq > 0 ? graceFreq : freq * 0.994;
+    const glideT = graceFreq && graceFreq > 0 ? Math.min(0.085, duration * 0.22) : 0.055;
+    osc1.frequency.setValueAtTime(startF, now);
+    osc1.frequency.exponentialRampToValueAtTime(freq, now + glideT);
+    osc2.frequency.setValueAtTime(startF, now);
+    osc2.frequency.exponentialRampToValueAtTime(freq, now + glideT);
     osc2.detune.setValueAtTime(7.8, now);
-    oscSub.frequency.setValueAtTime(freq, now);
+    oscSub.frequency.setValueAtTime(startF, now);
+    oscSub.frequency.exponentialRampToValueAtTime(freq, now + glideT);
 
     const g1 = ctx.createGain(); g1.gain.value = 0.34;
     const g2 = ctx.createGain(); g2.gain.value = 0.34;
@@ -528,104 +535,337 @@ export function createNostalgiaAudioController({ showToast }) {
   }
 
   /**
-   * 播放细腻温暖的「民谣指弹钢弦木吉他」八分音符分解琶音（53231323 经典指法）
+   * 播放晶莹温暖的「木吉他高音自然泛音 / 钢片琴」单音（前奏与尾声独奏点缀）
    */
-  function playFolkGuitarArpeggio(notes, startTime, duration) {
-    if (!ctx || !notes || !notes.length) return;
-    const n = notes.length;
-    const pickOrder = n >= 4
-      ? [0, 1, 2, 1, 3, 2, 1, 2]
-      : [0, 1, n - 1, 1, 0, 1, n - 1, 1];
-    const step = duration / pickOrder.length;
+  function playBellHarmonicNote(freq, startTime, duration, vel = 0.75) {
+    if (!ctx || !freq) return;
+    const t = startTime;
+    const ring = Math.max(1.2, duration * 1.6);
 
-    pickOrder.forEach((idxInChord, stepIdx) => {
-      const f = noteToFreq(notes[idxInChord]);
-      if (!f) return;
-      // 极微小的人性化拨弦时间微偏移，听感更像真人手弹
-      const t = startTime + stepIdx * step + (stepIdx % 2 === 1 ? 0.004 : 0);
-      if (t >= startTime + duration + 0.05) return;
-      const isBass = stepIdx === 0 || idxInChord === 0;
-      const sustain = isBass ? Math.min(duration * 0.95, 2.4) : Math.min(duration - stepIdx * step + 0.65, 1.55);
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    osc1.type = 'sine';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(freq, t);
+    osc2.frequency.setValueAtTime(freq * 2, t);
 
-      // 主琴弦（三角波暖箱体）+ 轻柔磷铜拨弦泛音（锯齿波快速衰减）
-      const bodyOsc = ctx.createOscillator();
-      bodyOsc.type = 'triangle';
-      bodyOsc.frequency.setValueAtTime(f, t);
+    const g1 = ctx.createGain();
+    g1.gain.setValueAtTime(0.0001, t);
+    g1.gain.linearRampToValueAtTime(0.16 * vel, t + 0.01);
+    g1.gain.exponentialRampToValueAtTime(0.0001, t + ring);
 
-      const stringOsc = ctx.createOscillator();
-      stringOsc.type = 'sawtooth';
-      stringOsc.frequency.setValueAtTime(f, t);
-      stringOsc.detune.setValueAtTime(2.5, t);
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.linearRampToValueAtTime(0.045 * vel, t + 0.008);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + ring * 0.45);
 
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(isBass ? 1450 : 2100, t);
-      lp.frequency.exponentialRampToValueAtTime(isBass ? 360 : 480, t + sustain);
-      lp.Q.value = 0.85;
+    osc1.connect(g1); g1.connect(musicGain);
+    osc2.connect(g2); g2.connect(musicGain);
+    osc1.start(t); osc2.start(t);
+    osc1.stop(t + ring + 0.05); osc2.stop(t + ring * 0.5 + 0.05);
+  }
 
-      const bodyGain = ctx.createGain();
-      bodyGain.gain.value = 0.78;
-      const strGain = ctx.createGain();
-      strGain.gain.setValueAtTime(0.24, t);
-      strGain.gain.exponentialRampToValueAtTime(0.015, t + Math.min(0.26, sustain));
+  /**
+   * 单根民谣钢弦木吉他拨弦合成（真实泛音衰减 + 轻微左声道摆位）
+   */
+  function pluckGuitarString(freq, startTime, sustain, gainPeak = 0.09, bright = 1850) {
+    if (!ctx || !freq) return;
+    const t = startTime;
+    const bodyOsc = ctx.createOscillator();
+    bodyOsc.type = 'triangle';
+    bodyOsc.frequency.setValueAtTime(freq, t);
 
-      const env = ctx.createGain();
-      const peak = isBass ? 0.13 : (stepIdx === 4 ? 0.095 : 0.075);
-      env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(peak, t + 0.012);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + sustain);
+    const strOsc = ctx.createOscillator();
+    strOsc.type = 'sawtooth';
+    strOsc.frequency.setValueAtTime(freq, t);
+    strOsc.detune.setValueAtTime(2.4, t);
 
-      bodyOsc.connect(bodyGain); bodyGain.connect(lp);
-      stringOsc.connect(strGain); strGain.connect(lp);
-      lp.connect(env);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(bright, t);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(260, bright * 0.22), t + sustain);
+    lp.Q.value = 0.85;
+
+    const bG = ctx.createGain(); bG.gain.value = 0.78;
+    const sG = ctx.createGain();
+    sG.gain.setValueAtTime(0.26, t);
+    sG.gain.exponentialRampToValueAtTime(0.012, t + Math.min(0.24, sustain));
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(gainPeak, t + 0.01);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + sustain);
+
+    bodyOsc.connect(bG); bG.connect(lp);
+    strOsc.connect(sG); sG.connect(lp);
+    lp.connect(env);
+    if (ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = -0.18;
+      env.connect(pan);
+      pan.connect(musicGain);
+    } else {
       env.connect(musicGain);
+    }
 
-      bodyOsc.start(t);
-      stringOsc.start(t);
-      bodyOsc.stop(t + sustain + 0.05);
-      stringOsc.stop(t + sustain + 0.05);
+    bodyOsc.start(t); strOsc.start(t);
+    bodyOsc.stop(t + sustain + 0.05); strOsc.stop(t + sustain + 0.05);
+  }
+
+  /**
+   * 温暖圆润的木贝斯 / 低音提琴托底（大幅增强层次感与推进感）
+   */
+  function playWarmBass(note, startTime, duration, peak = 0.17) {
+    const f = noteToFreq(note);
+    if (!ctx || !f) return;
+    // 确保落入醇厚低音区（55Hz ~ 145Hz）
+    const bassF = f > 150 ? f * 0.5 : f;
+    const t = startTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(bassF, t);
+
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(bassF, t);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(340, t);
+    lp.frequency.exponentialRampToValueAtTime(160, t + duration);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(peak, t + 0.028);
+    env.gain.setValueAtTime(peak * 0.72, t + duration * 0.55);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+
+    osc.connect(lp); sub.connect(lp);
+    lp.connect(env); env.connect(musicGain);
+    osc.start(t); sub.start(t);
+    osc.stop(t + duration + 0.05); sub.stop(t + duration + 0.05);
+  }
+
+  /**
+   * 丝绸般温暖的大提琴/中提琴和声垫音（仅在副歌与桥段缓缓浮起，瞬间拉满老电影怀旧感）
+   */
+  function playWarmStringPad(notes, startTime, duration, peak = 0.038) {
+    if (!ctx || !notes || !notes.length) return;
+    const padNotes = notes.slice(1, 4);
+    const t = startTime;
+    const atk = Math.min(0.75, duration * 0.32);
+    const rel = Math.min(0.95, duration * 0.36);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1050, t);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(peak, t + atk);
+    env.gain.setValueAtTime(peak * 0.88, Math.max(t + atk + 0.05, t + duration - rel));
+    env.gain.exponentialRampToValueAtTime(0.0001, t + duration + 0.25);
+
+    lp.connect(env);
+    env.connect(musicGain);
+
+    padNotes.forEach((n, idx) => {
+      const f = noteToFreq(n);
+      if (!f) return;
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      o1.type = 'sawtooth';
+      o2.type = 'triangle';
+      o1.frequency.setValueAtTime(f, t);
+      o2.frequency.setValueAtTime(f, t);
+      o1.detune.setValueAtTime(idx % 2 === 0 ? -4.5 : 4.5, t);
+      o2.detune.setValueAtTime(idx % 2 === 0 ? 3.5 : -3.5, t);
+      const g = ctx.createGain();
+      g.gain.value = 0.36;
+      o1.connect(g); o2.connect(g); g.connect(lp);
+      o1.start(t); o2.start(t);
+      o1.stop(t + duration + 0.3); o2.stop(t + duration + 0.3);
     });
   }
 
   /**
-   * 播放轻柔的复古木吉他/暖风琴分解和弦铺底
+   * 轻柔民谣木箱鼓（Cajon）& 拍琴箱节奏引擎（告别呆板无律动！）
    */
-  function playAccompChord(notes, startTime, duration, style) {
-    if (style === 'folk_fingerpick') {
-      playFolkGuitarArpeggio(notes, startTime, duration);
+  function playCajonBar(startTime, duration, intensity = 'light') {
+    if (!ctx) return;
+    const beat = duration / 4;
+
+    const hitKick = (t, vol) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(102, t);
+      osc.frequency.exponentialRampToValueAtTime(46, t + 0.13);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
+      osc.connect(g); g.connect(musicGain);
+      osc.start(t); osc.stop(t + 0.22);
+    };
+
+    const hitRim = (t, vol) => {
+      if (!noiseBuf) return;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1850;
+      bp.Q.value = 1.6;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+      src.connect(bp); bp.connect(g);
+      if (ctx.createStereoPanner) {
+        const pan = ctx.createStereoPanner();
+        pan.pan.value = 0.16;
+        g.connect(pan); pan.connect(musicGain);
+      } else {
+        g.connect(musicGain);
+      }
+      src.start(t, Math.random() * 4, 0.12);
+    };
+
+    const hitShaker = (t, vol) => {
+      if (!noiseBuf) return;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 5200;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
+      src.connect(hp); hp.connect(g); g.connect(musicGain);
+      src.start(t, Math.random() * 4, 0.08);
+    };
+
+    if (intensity === 'light') {
+      // 主歌轻律动：第 1 拍暖箱鼓 + 第 2、4 拍轻敲琴箱 + 切分轻底鼓
+      hitKick(startTime, 0.11);
+      hitRim(startTime + beat * 1, 0.045);
+      hitKick(startTime + beat * 2.5, 0.08);
+      hitRim(startTime + beat * 3, 0.05);
+    } else {
+      // 副歌饱满民谣律动：带切分的箱鼓 + 轻柔八分沙锤摇曳
+      hitKick(startTime, 0.16);
+      hitRim(startTime + beat * 1, 0.072);
+      hitKick(startTime + beat * 2.5, 0.13);
+      hitRim(startTime + beat * 3, 0.078);
+      for (let i = 0; i < 8; i++) {
+        hitShaker(startTime + beat * (i * 0.5), i % 2 === 0 ? 0.022 : 0.014);
+      }
+    }
+  }
+
+  /**
+   * 真实民谣木吉他扫弦（下扫由低弦到高弦错开 20ms，上扫由高弦到低弦错开 16ms！）
+   */
+  function playFolkStrumBar(notes, startTime, duration) {
+    if (!ctx || !notes || !notes.length) return;
+    const beat = duration / 4;
+    // 经典民谣抒情扫弦节奏型：下(0) · 下(1) 上(1.5) · 上(2.5) 下(3) 上(3.5)
+    const strums = [
+      { off: 0.0, dir: 'down', vol: 0.088, bright: 2100 },
+      { off: 1.0, dir: 'down', vol: 0.068, bright: 1850 },
+      { off: 1.5, dir: 'up',   vol: 0.052, bright: 2300 },
+      { off: 2.5, dir: 'up',   vol: 0.058, bright: 2250 },
+      { off: 3.0, dir: 'down', vol: 0.076, bright: 1950 },
+      { off: 3.5, dir: 'up',   vol: 0.050, bright: 2200 }
+    ];
+    strums.forEach((st) => {
+      const baseT = startTime + st.off * beat;
+      const ordered = st.dir === 'down' ? notes : [...notes].slice(1).reverse();
+      const spread = st.dir === 'down' ? 0.020 : 0.015;
+      ordered.forEach((n, idx) => {
+        const f = noteToFreq(n);
+        if (!f) return;
+        pluckGuitarString(f, baseT + idx * spread, 0.85, st.vol * (idx === 0 ? 1.12 : 0.92), st.bright);
+      });
+    });
+  }
+
+  /**
+   * 按段落风格调度整小节多轨伴奏（吉他指弹/扫弦 + 暖贝斯 + 木箱鼓 + 暖弦乐）
+   */
+  function playAccompChord(notes, startTime, duration, style = '') {
+    if (!ctx || !notes || !notes.length) return;
+
+    if (style === 'intro' || style === 'outro' || style === 'bridge') {
+      // 清澈空灵指弹分解 + 暖弦乐（桥段）
+      const order = style === 'outro'
+        ? [0, 1, 2, Math.min(3, notes.length - 1), notes.length - 1]
+        : [0, 1, 2, Math.min(3, notes.length - 1), 2, 1, Math.min(4, notes.length - 1), 2];
+      const step = duration / order.length;
+      order.forEach((i, k) => {
+        const f = noteToFreq(notes[i]);
+        if (!f) return;
+        pluckGuitarString(f, startTime + k * step, 1.85, k === 0 ? 0.11 : 0.072, 1950);
+      });
+      if (style === 'bridge') {
+        playWarmBass(notes[0], startTime, duration * 0.96, 0.14);
+        playWarmStringPad(notes, startTime, duration, 0.042);
+      }
       return;
     }
-    if (!ctx || !notes || !notes.length) return;
+
+    if (style === 'verse' || style === 'verse_groove') {
+      // 主歌带切分呼吸感与低音交替行走的民谣指弹 + 暖木贝斯（A2 加轻箱鼓）
+      const n = notes.length;
+      const pick = [
+        { off: 0.0, idx: 0, vol: 0.115 },
+        { off: 0.5, idx: Math.min(2, n - 1), vol: 0.072 },
+        { off: 1.0, idx: Math.min(3, n - 1), vol: 0.082 },
+        { off: 1.5, idx: Math.min(1, n - 1), vol: 0.068 },
+        { off: 2.0, idx: Math.min(4, n - 1), vol: 0.085 },
+        { off: 2.5, idx: Math.min(2, n - 1), vol: 0.072 },
+        { off: 3.0, idx: Math.min(1, n - 1), vol: 0.076 },
+        { off: 3.5, idx: Math.min(3, n - 1), vol: 0.070 }
+      ];
+      const beat = duration / 4;
+      pick.forEach((p) => {
+        const f = noteToFreq(notes[p.idx]);
+        if (!f) return;
+        pluckGuitarString(f, startTime + p.off * beat, 1.45, p.vol, 1900);
+      });
+      // 第 1 拍主根音 + 第 3.5 拍切分低音，律动立刻立起来！
+      playWarmBass(notes[0], startTime, beat * 2.4, 0.15);
+      playWarmBass(notes[Math.min(1, n - 1)], startTime + beat * 2.5, beat * 1.45, 0.11);
+      if (style === 'verse_groove') {
+        playCajonBar(startTime, duration, 'light');
+      }
+      return;
+    }
+
+    if (style === 'chorus') {
+      // 副歌全乐队绽放：民谣扫弦 + 行走暖贝斯 + 饱满箱鼓 + 暖弦乐长音铺底！
+      const beat = duration / 4;
+      playFolkStrumBar(notes, startTime, duration);
+      playWarmBass(notes[0], startTime, beat * 2.4, 0.18);
+      playWarmBass(notes[0], startTime + beat * 2.5, beat * 1.45, 0.14);
+      playCajonBar(startTime, duration, 'full');
+      playWarmStringPad(notes, startTime, duration, 0.044);
+      return;
+    }
+
+    // 其余三首经典怀旧口琴曲：温和木吉他分解 + 轻暖贝斯托底
     const step = Math.min(0.45, duration / Math.max(3, notes.length + 1));
-    // 温和的分解琶音：低音 → 中音 → 高音 → 中音
     const pattern = notes.length >= 3 ? [notes[0], notes[1], notes[2], notes[1]] : notes;
     pattern.forEach((n, idx) => {
       const f = noteToFreq(n);
       if (!f) return;
       const t = startTime + idx * step;
       if (t >= startTime + duration) return;
-      const dur = Math.min(duration - idx * step + 0.4, 1.8);
-
-      const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f, t);
-
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(980, t);
-      lp.frequency.exponentialRampToValueAtTime(340, t + dur);
-
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(idx === 0 ? 0.085 : 0.058, t + 0.025);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-      osc.connect(lp);
-      lp.connect(g);
-      g.connect(musicGain);
-      osc.start(t);
-      osc.stop(t + dur + 0.05);
+      const dur = Math.min(duration - idx * step + 0.45, 1.75);
+      pluckGuitarString(f, t, dur, idx === 0 ? 0.095 : 0.064, 1350);
     });
+    playWarmBass(notes[0], startTime, duration * 0.88, 0.11);
   }
 
   /**
@@ -772,16 +1012,23 @@ export function createNostalgiaAudioController({ showToast }) {
     const horizon = ctx.currentTime + 0.28;
 
     while (nextMelTime < horizon) {
-      const [note, beats] = track.melody[melIdx];
+      const [note, beats, opt] = track.melody[melIdx];
       const dur = beats * secPerBeat;
       if (musicEnabled && note && note !== 'R') {
-        // 略留极短换气间隙（94% 时值），让乐句呼吸自然
-        playHarmonicaNote(noteToFreq(note), nextMelTime, dur * 0.94);
+        const freq = noteToFreq(note);
+        const vel = (opt && opt.vel) || 0.9;
+        if (opt && opt.inst === 'bell') {
+          playBellHarmonicNote(freq, nextMelTime, dur, vel);
+        } else {
+          const graceFreq = opt && opt.grace ? noteToFreq(opt.grace) : 0;
+          // 略留极短换气间隙（94% 时值），让乐句呼吸自然
+          playHarmonicaNote(freq, nextMelTime, dur * 0.94, vel, graceFreq);
+        }
       }
       nextMelTime += dur;
       melIdx++;
       if (melIdx >= track.melody.length) {
-        // 一曲终了：停顿 1.6 秒静听白杨树叶沙沙声，然后自动循环下一首怀旧口琴曲
+        // 一曲终了：停顿 1.6 秒静听白杨树叶沙沙声，然后自动循环下一首怀旧曲
         trackIndex = (trackIndex + 1) % TRACKS.length;
         melIdx = 0;
         chordIdx = 0;
@@ -796,10 +1043,10 @@ export function createNostalgiaAudioController({ showToast }) {
       const curTrack = TRACKS[trackIndex];
       const chordList = curTrack.chords;
       if (!chordList || !chordList.length) break;
-      const [notes, beats] = chordList[chordIdx % chordList.length];
+      const [notes, beats, barStyle] = chordList[chordIdx % chordList.length];
       const dur = beats * secPerBeat;
       if (musicEnabled) {
-        playAccompChord(notes, nextChordTime, dur, curTrack.guitarStyle);
+        playAccompChord(notes, nextChordTime, dur, barStyle || curTrack.guitarStyle || '');
       }
       nextChordTime += dur;
       chordIdx++;
