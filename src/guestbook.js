@@ -25,8 +25,18 @@ function formatTextWithBreaks(str) {
   return escapeHtml(str).replace(/\r?\n/g, '<br>');
 }
 
-export function createGuestbookController({ showToast, onAdminDataChanged, onLocateUV }) {
+export function createGuestbookController({
+  showToast,
+  onAdminDataChanged,
+  onLocateUV,
+  getBuildingPins,
+  onDeleteBuildingPin,
+  onRestoreBuildingPin,
+  onRenameBuildingPin,
+  onAdminAuthChanged
+}) {
   const triggerBtn = document.getElementById('btnOpenGuestbook');
+  const adminDeskBtn = document.getElementById('btnOpenAdminDesk');
   const badgeEl = document.getElementById('gbCountBadge');
   const overlay = document.getElementById('guestbookOverlay');
   const closeBtn = document.getElementById('closeGuestbookBtn');
@@ -47,9 +57,12 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
   const ugcHomesAdminView = document.getElementById('gbAdminHomesView');
   const ugcPropsAdminView = document.getElementById('gbAdminPropsView');
   const ugcRoamersAdminView = document.getElementById('gbAdminRoamersView');
+  const ugcPinsAdminView = document.getElementById('gbAdminPinsView');
   const adminHomesList = document.getElementById('gbAdminHomesList');
   const adminPropsList = document.getElementById('gbAdminPropsList');
   const adminRoamersList = document.getElementById('gbAdminRoamersList');
+  const adminPinsList = document.getElementById('gbAdminPinsList');
+  const adminPinSearchInput = document.getElementById('gbAdminPinSearch');
 
   // 游客极简表单（姓名 + 几句话）
   const formEl = document.getElementById('gbForm');
@@ -62,7 +75,8 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
 
   let adminToken = sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
   let isAdmin = false;
-  let activeAdminTab = 'messages'; // 'messages' | 'homes' | 'props' | 'roamers'
+  let activeAdminTab = 'messages'; // 'messages' | 'homes' | 'pins' | 'props' | 'roamers'
+  let pendingAdminDefaultTab = null;
   let messages = [];
   let adminUgc = { homes: [], props: [], roamers: [] };
   let activeReplyId = null;
@@ -79,8 +93,10 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
     adminTabBtns.forEach((b) => b.classList.toggle('active', b.dataset.adminTab === tab));
     if (guestbookView) guestbookView.style.display = tab === 'messages' ? 'flex' : 'none';
     if (ugcHomesAdminView) ugcHomesAdminView.style.display = tab === 'homes' ? 'flex' : 'none';
+    if (ugcPinsAdminView) ugcPinsAdminView.style.display = tab === 'pins' ? 'flex' : 'none';
     if (ugcPropsAdminView) ugcPropsAdminView.style.display = tab === 'props' ? 'flex' : 'none';
     if (ugcRoamersAdminView) ugcRoamersAdminView.style.display = tab === 'roamers' ? 'flex' : 'none';
+    if (tab === 'pins') renderAdminPinsList();
   }
 
   function updateAdminUI() {
@@ -88,7 +104,13 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
     if (adminBadgeWrap) adminBadgeWrap.style.display = isAdmin ? 'inline-flex' : 'none';
     if (isAdmin && adminLoginBar) adminLoginBar.style.display = 'none';
     if (adminTabsBar) adminTabsBar.style.display = isAdmin ? 'flex' : 'none';
+    if (adminDeskBtn) {
+      adminDeskBtn.classList.toggle('is-admin', isAdmin);
+      adminDeskBtn.textContent = isAdmin ? '🛡️ 管理台' : '🔑 管理';
+      adminDeskBtn.title = isAdmin ? '已登录管理员：点击管理全院标签与内容' : '管理员登录：删除或修改标签、物件与留言';
+    }
     if (!isAdmin) switchAdminTab('messages');
+    if (onAdminAuthChanged) onAdminAuthChanged(isAdmin);
   }
 
   function updateBadgeCount() {
@@ -105,10 +127,13 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
     }
     const tabMsg = document.querySelector('[data-admin-tab="messages"]');
     const tabHome = document.querySelector('[data-admin-tab="homes"]');
+    const tabPin = document.querySelector('[data-admin-tab="pins"]');
     const tabProp = document.querySelector('[data-admin-tab="props"]');
     const tabRoamer = document.querySelector('[data-admin-tab="roamers"]');
+    const activePinCount = getBuildingPins ? getBuildingPins().filter((p) => p.visible).length : 0;
     if (tabMsg) tabMsg.textContent = `💬 留言 (${messages.length})`;
-    if (tabHome) tabHome.textContent = `🏡 家庭标注 (${adminUgc.homes.length})`;
+    if (tabHome) tabHome.textContent = `🏡 家庭标签 (${adminUgc.homes.length})`;
+    if (tabPin) tabPin.textContent = `🏷️ 建筑标签 (${activePinCount})`;
     if (tabProp) tabProp.textContent = `🌱 玩家物件 (${adminUgc.props.length})`;
     if (tabRoamer) tabRoamer.textContent = `🚶 溜达小人 (${adminUgc.roamers.length})`;
   }
@@ -281,6 +306,42 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
         }).join('');
       }
     }
+    renderAdminPinsList();
+  }
+
+  function renderAdminPinsList() {
+    if (!adminPinsList || !getBuildingPins) return;
+    const kw = (adminPinSearchInput ? adminPinSearchInput.value : '').trim().toLowerCase();
+    const all = getBuildingPins();
+    const filtered = kw
+      ? all.filter((p) => (p.label || '').toLowerCase().includes(kw) || (p.name || '').toLowerCase().includes(kw) || (p.zone || '').toLowerCase().includes(kw))
+      : all;
+    if (!filtered.length) {
+      adminPinsList.innerHTML = `<div class="gb-empty">${kw ? '没有匹配的建筑标签。' : '当前大院没有带气泡标签的建筑。'}</div>`;
+      return;
+    }
+    adminPinsList.innerHTML = filtered.map((p) => {
+      const hiddenTag = !p.visible ? `<span class="gb-hidden-pill">已删除/隐藏</span>` : '';
+      return `
+        <article class="gb-item ${!p.visible ? 'is-hidden' : ''}">
+          <div class="gb-item-head">
+            <div class="gb-author-row">
+              <span class="gb-author-avatar" style="background:${p.visible ? '#fdebe7' : '#e6dfd1'};color:#b53f2c;">🏷️</span>
+              <strong class="gb-author-name">${escapeHtml(p.label || p.name)}</strong>
+              ${p.zone ? `<span class="gb-contact-chip">${escapeHtml(p.zone)}</span>` : ''}
+              ${hiddenTag}
+            </div>
+            <div class="gb-item-meta">
+              <button type="button" class="gb-loc-btn" data-locate-u="${p.u}" data-locate-v="${p.v}">定位</button>
+              <button type="button" class="gb-hide-btn" data-pin-rename="${escapeHtml(p.id)}" data-pin-cur="${escapeHtml(p.label || p.name)}">改名</button>
+              ${p.visible
+                ? `<button type="button" class="gb-del-btn" data-pin-del="${escapeHtml(p.id)}">删除标签</button>`
+                : `<button type="button" class="gb-hide-btn is-restore" data-pin-restore="${escapeHtml(p.id)}">恢复显示</button>`}
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
   }
 
   async function loadAll(silent = false) {
@@ -367,7 +428,13 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
       adminPwdInput.value = '';
       await loadAll(true);
       if (onAdminDataChanged) onAdminDataChanged();
-      showToast('管理员登录成功！现可回复、屏蔽或删除留言、家庭标注与小物件');
+      if (pendingAdminDefaultTab) {
+        switchAdminTab(pendingAdminDefaultTab);
+        pendingAdminDefaultTab = null;
+      } else {
+        switchAdminTab('homes');
+      }
+      showToast('管理员登录成功！已进入全院标签与内容管理界面');
     } catch (err) {
       showToast(err.message || '口令验证失败');
       adminPwdInput.select();
@@ -483,21 +550,43 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
     }
   }
 
-  function open() {
+  function open(initialTab = null) {
     if (!overlay) return;
     overlay.classList.add('open');
-    loadAll(false);
+    loadAll(false).then(() => {
+      if (isAdmin && initialTab) {
+        switchAdminTab(initialTab);
+      }
+    });
+  }
+
+  function openAdminDesk(defaultTab = 'homes') {
+    if (!overlay) return;
+    overlay.classList.add('open');
+    pendingAdminDefaultTab = defaultTab;
+    loadAll(false).then(() => {
+      if (isAdmin) {
+        switchAdminTab(defaultTab);
+        pendingAdminDefaultTab = null;
+      } else if (adminLoginBar) {
+        adminLoginBar.style.display = 'flex';
+        if (adminPwdInput) adminPwdInput.focus();
+      }
+    });
   }
 
   function close() {
     if (!overlay) return;
     overlay.classList.remove('open');
     activeReplyId = null;
+    pendingAdminDefaultTab = null;
     if (adminLoginBar) adminLoginBar.style.display = 'none';
   }
 
   // 事件绑定
-  if (triggerBtn) triggerBtn.onclick = open;
+  if (triggerBtn) triggerBtn.onclick = () => open('messages');
+  if (adminDeskBtn) adminDeskBtn.onclick = () => openAdminDesk('homes');
+  if (adminPinSearchInput) adminPinSearchInput.addEventListener('input', renderAdminPinsList);
   if (closeBtn) closeBtn.onclick = close;
   if (overlay) overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
   window.addEventListener('keydown', (e) => {
@@ -549,16 +638,55 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
     });
   }
 
-  // 管理员家庭标注 / 小物件 / 溜达小人列表操作委托
-  [adminHomesList, adminPropsList, adminRoamersList].forEach((container) => {
+  // 管理员家庭标注 / 小物件 / 溜达小人 / 建筑标签列表操作委托
+  [adminHomesList, adminPropsList, adminRoamersList, adminPinsList].forEach((container) => {
     if (!container) return;
-    container.addEventListener('click', (e) => {
+    container.addEventListener('click', async (e) => {
       const locBtn = e.target.closest('[data-locate-u]');
       if (locBtn && onLocateUV) {
         const u = Number(locBtn.getAttribute('data-locate-u'));
         const v = Number(locBtn.getAttribute('data-locate-v'));
         close();
         onLocateUV(u, v);
+        return;
+      }
+      const pinDelBtn = e.target.closest('[data-pin-del]');
+      if (pinDelBtn && isAdmin && onDeleteBuildingPin) {
+        const id = pinDelBtn.getAttribute('data-pin-del');
+        if (!window.confirm('确认删除地图上的这个建筑气泡标签吗？（同步全院生效，随时可在后台恢复）')) return;
+        const ok = await onDeleteBuildingPin(id);
+        if (ok) {
+          updateBadgeCount();
+          renderAdminPinsList();
+        }
+        return;
+      }
+      const pinRestoreBtn = e.target.closest('[data-pin-restore]');
+      if (pinRestoreBtn && isAdmin && onRestoreBuildingPin) {
+        const id = pinRestoreBtn.getAttribute('data-pin-restore');
+        const ok = await onRestoreBuildingPin(id);
+        if (ok) {
+          updateBadgeCount();
+          renderAdminPinsList();
+        }
+        return;
+      }
+      const pinRenameBtn = e.target.closest('[data-pin-rename]');
+      if (pinRenameBtn && isAdmin && onRenameBuildingPin) {
+        const id = pinRenameBtn.getAttribute('data-pin-rename');
+        const cur = pinRenameBtn.getAttribute('data-pin-cur') || '';
+        const nextName = window.prompt('请输入新的建筑标签名称（1~20字）：', cur);
+        if (nextName === null) return;
+        const trimmed = nextName.trim();
+        if (!trimmed || trimmed.length > 20) {
+          showToast('标签名称需为 1~20 字');
+          return;
+        }
+        const ok = await onRenameBuildingPin(id, trimmed);
+        if (ok) {
+          updateBadgeCount();
+          renderAdminPinsList();
+        }
         return;
       }
       const hideBtn = e.target.closest('[data-ugc-hide]');
@@ -576,5 +704,5 @@ export function createGuestbookController({ showToast, onAdminDataChanged, onLoc
   });
 
   loadAll(true);
-  return { open, close, reload: () => loadAll(true) };
+  return { open, openAdminDesk, close, reload: () => loadAll(true), refreshPins: renderAdminPinsList };
 }

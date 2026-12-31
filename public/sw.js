@@ -1,5 +1,5 @@
-const CACHE_NAME = 'hhht-3d-4f2bb69e-ba146fb6';
-const CORE_ASSETS = ['./app.4f2bb69e.js', './style.ba146fb6.css', './data/community.json'];
+const CACHE_NAME = 'hhht-3d-de937f08-fd32472b';
+const CORE_ASSETS = ['./app.de937f08.js', './style.fd32472b.css', './data/community.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

@@ -55,6 +55,7 @@
       <div class="toggle-row" style="margin-top:10px;padding-top:9px;border-top:1px dashed rgba(94,82,65,0.25);">
         <label><input id="toggleSat" type="checkbox" /> 卫星底图</label>
         <label><input id="togglePins" type="checkbox" checked /> 记忆气泡</label>
+        <button type="button" id="btnOpenAdminDesk" class="hud-admin-btn" title="管理员标签与内容管理界面">🔑 管理</button>
       </div>
       <div id="statsText" class="stats-bar">正在统计大院建筑…</div>
       <div id="controlTipText" class="mouse-tip">左键点选/按住平移 · 中键旋转 · 滚轮缩放 · 右键全览</div>
@@ -171,6 +172,10 @@
     <p id="memStory"></p>
     <div class="mem-actions">
       <button id="btnMarkHomeHere" class="primary-btn">🏡 在这里标注我家（选卡通头像）</button>
+      <div id="memAdminBar" class="mem-admin-bar" style="display:none;">
+        <button type="button" id="btnMemAdminRename" class="ugc-act-edit">✏️ 管理员改标签名</button>
+        <button type="button" id="btnMemAdminDelPin" class="ugc-act-del">🗑️ 删除此气泡标签</button>
+      </div>
     </div>
   </section>
 
@@ -306,12 +311,13 @@
         <button type="button" id="btnAdminLoginCancel" class="gb-admin-cancel-btn">取消</button>
       </div>
 
-      <!-- 管理员专属四合一管理标签栏（仅管理员登录显示：管理留言、家庭标注、玩家物件、溜达小人的屏蔽与删除） -->
+      <!-- 管理员专属五合一管理标签栏（仅管理员登录显示：家庭标签、建筑标签、玩家物件、溜达小人、留言） -->
       <div id="gbAdminTabs" class="gb-admin-tabs" style="display:none;">
-        <button type="button" class="gb-admin-tab active" data-admin-tab="messages">💬 留言 (0)</button>
-        <button type="button" class="gb-admin-tab" data-admin-tab="homes">🏡 家庭标注 (0)</button>
+        <button type="button" class="gb-admin-tab" data-admin-tab="homes">🏡 家庭标签 (0)</button>
+        <button type="button" class="gb-admin-tab" data-admin-tab="pins">🏷️ 建筑标签 (0)</button>
         <button type="button" class="gb-admin-tab" data-admin-tab="props">🌱 玩家物件 (0)</button>
         <button type="button" class="gb-admin-tab" data-admin-tab="roamers">🚶 溜达小人 (0)</button>
+        <button type="button" class="gb-admin-tab active" data-admin-tab="messages">💬 留言 (0)</button>
       </div>
 
       <!-- 视图 1：极简留言板（姓名 + 几句话） -->
@@ -359,6 +365,15 @@
           <span class="gb-list-title">老街坊自定义溜达小人管理（常驻管理员「潘强」始终展示，此处管理玩家派出的小人）</span>
         </div>
         <div id="gbAdminRoamersList" class="gb-list"></div>
+      </div>
+
+      <!-- 视图 5：管理员管理全院「大院建筑气泡标签」（支持搜索 / 定位 / 改名 / 删除标签 / 恢复默认，自动云端同步） -->
+      <div id="gbAdminPinsView" class="gb-view-pane" style="display:none;">
+        <div class="gb-list-bar gb-pins-toolbar">
+          <span class="gb-list-title">大院建筑气泡标签管理（删除或改名后自动同步全院线上）</span>
+          <input id="gbAdminPinSearch" class="gb-pin-search" type="search" placeholder="搜索标签名，如：排 / 小学 / 车间…" />
+        </div>
+        <div id="gbAdminPinsList" class="gb-list"></div>
       </div>
     </section>
   </div>

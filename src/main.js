@@ -3615,7 +3615,53 @@ function openMemoryCard(building) {
     renderGallerySlide();
   }
 
+  const memAdminBar = document.getElementById('memAdminBar');
+  const btnMemAdminDelPin = document.getElementById('btnMemAdminDelPin');
+  const isAdminLoggedIn = Boolean(sessionStorage.getItem('hhht_guestbook_admin_token'));
+  if (memAdminBar) {
+    memAdminBar.style.display = isAdminLoggedIn ? 'flex' : 'none';
+  }
+  if (btnMemAdminDelPin) {
+    const hasPin = Boolean(building.showPin || building.pinLabel);
+    btnMemAdminDelPin.textContent = hasPin ? '🗑️ 删除此气泡标签' : '🏷️ 恢复气泡标签';
+  }
+
   memoryModal.classList.add('open');
+}
+
+const btnMemAdminRename = document.getElementById('btnMemAdminRename');
+const btnMemAdminDelPin = document.getElementById('btnMemAdminDelPin');
+if (btnMemAdminRename) {
+  btnMemAdminRename.onclick = async () => {
+    if (!currentMemoryBuilding) return;
+    const cur = currentMemoryBuilding.pinLabel || currentMemoryBuilding.name || '';
+    const next = window.prompt('请输入新的建筑标签名称（1~20字）：', cur);
+    if (next === null) return;
+    const trimmed = next.trim();
+    if (!trimmed || trimmed.length > 20) {
+      showToast('标签名称需为 1~20 字');
+      return;
+    }
+    const ok = await adminRenameBuildingPin(currentMemoryBuilding.id, trimmed);
+    if (ok) openMemoryCard(currentMemoryBuilding);
+  };
+}
+if (btnMemAdminDelPin) {
+  btnMemAdminDelPin.onclick = async () => {
+    if (!currentMemoryBuilding) return;
+    const hasPin = Boolean(currentMemoryBuilding.showPin || currentMemoryBuilding.pinLabel);
+    if (hasPin) {
+      if (!window.confirm(`确认删除地图上「${currentMemoryBuilding.pinLabel || currentMemoryBuilding.name}」的气泡标签吗？（全院生效，随时可在管理台恢复）`)) return;
+      const ok = await adminDeleteBuildingPin(currentMemoryBuilding.id);
+      if (ok) {
+        memoryModal.classList.remove('open');
+        clearSelection();
+      }
+    } else {
+      const ok = await adminRestoreBuildingPin(currentMemoryBuilding.id);
+      if (ok) openMemoryCard(currentMemoryBuilding);
+    }
+  };
 }
 
 document.getElementById('closeMemoryBtn').onclick = () => {
@@ -4265,14 +4311,143 @@ const ugcCtrl = createUgcController({
   }
 });
 
-// 初始化极简记忆留言板 + 管理员三合一审核后台控制器
-createGuestbookController({
+// 计算相对初始默认数据的差异补丁并发布到云端 /api/community（管理员删改建筑标签全院同步）
+async function publishBuildingOverridesToCloud() {
+  const token = sessionStorage.getItem('hhht_guestbook_admin_token') || '';
+  if (!token) {
+    showToast('请先登录管理员后台后再操作');
+    return false;
+  }
+  if (!currentData || !defaultData) return false;
+  const defMap = new Map((defaultData.buildings || []).map((b) => [b.id, b]));
+  const curIds = new Set((currentData.buildings || []).map((b) => b.id));
+  const changed = {};
+  (currentData.buildings || []).forEach((b) => {
+    const def = defMap.get(b.id);
+    if (!def || JSON.stringify(b) !== JSON.stringify(def)) {
+      changed[b.id] = b;
+    }
+  });
+  const deletedIds = (defaultData.buildings || []).filter((b) => !curIds.has(b.id)).map((b) => b.id);
+  const res = await fetch('/api/community', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({ overrides: { version: 1, buildings: changed, deletedIds } })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    showToast(`云端同步失败：${data.error || res.status}`);
+    return false;
+  }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(currentData)); } catch {}
+  return true;
+}
+
+function getAdminBuildingPins() {
+  if (!currentData) return [];
+  const defMap = new Map(((defaultData && defaultData.buildings) || []).map((b) => [b.id, b]));
+  const items = [];
+  (currentData.buildings || []).forEach((b) => {
+    const def = defMap.get(b.id);
+    const visible = Boolean(b.showPin || b.pinLabel);
+    const hadDefaultPin = Boolean(def && (def.showPin || def.pinLabel));
+    if (!visible && !hadDefaultPin) return;
+    items.push({
+      id: b.id,
+      label: b.pinLabel || (def && def.pinLabel) || b.name,
+      name: b.name,
+      zone: b.zone || '',
+      u: b.u,
+      v: b.v,
+      visible
+    });
+  });
+  items.sort((a, b) => Number(b.visible) - Number(a.visible));
+  return items;
+}
+
+async function adminDeleteBuildingPin(buildingId) {
+  if (!currentData) return false;
+  const b = (currentData.buildings || []).find((x) => x.id === buildingId);
+  if (!b) return false;
+  const prev = { showPin: b.showPin, pinLabel: b.pinLabel };
+  b.showPin = false;
+  b.pinLabel = '';
+  const ok = await publishBuildingOverridesToCloud();
+  if (!ok) {
+    b.showPin = prev.showPin;
+    b.pinLabel = prev.pinLabel;
+    return false;
+  }
+  rebuildPinOverlay();
+  refreshRoamerStops();
+  showToast(`已删除建筑标签「${prev.pinLabel || b.name}」（全院已同步）`);
+  return true;
+}
+
+async function adminRestoreBuildingPin(buildingId) {
+  if (!currentData) return false;
+  const b = (currentData.buildings || []).find((x) => x.id === buildingId);
+  if (!b) return false;
+  const def = ((defaultData && defaultData.buildings) || []).find((x) => x.id === buildingId);
+  const prev = { showPin: b.showPin, pinLabel: b.pinLabel };
+  b.showPin = true;
+  b.pinLabel = (def && def.pinLabel) || b.name || '标注建筑';
+  const ok = await publishBuildingOverridesToCloud();
+  if (!ok) {
+    b.showPin = prev.showPin;
+    b.pinLabel = prev.pinLabel;
+    return false;
+  }
+  rebuildPinOverlay();
+  refreshRoamerStops();
+  showToast(`已恢复显示建筑标签「${b.pinLabel}」（全院已同步）`);
+  return true;
+}
+
+async function adminRenameBuildingPin(buildingId, newLabel) {
+  if (!currentData) return false;
+  const b = (currentData.buildings || []).find((x) => x.id === buildingId);
+  if (!b) return false;
+  const prev = { name: b.name, pinLabel: b.pinLabel, showPin: b.showPin, customLabel: b.customLabel, userEdited: b.userEdited };
+  b.showPin = true;
+  b.pinLabel = newLabel;
+  b.name = newLabel;
+  b.customLabel = newLabel;
+  b.userEdited = true;
+  if (b.memory) b.memory.title = newLabel;
+  const ok = await publishBuildingOverridesToCloud();
+  if (!ok) {
+    Object.assign(b, prev);
+    return false;
+  }
+  rebuildPinOverlay();
+  buildLandmarkBar();
+  refreshRoamerStops();
+  showToast(`已将标签改名为「${newLabel}」（全院已同步）`);
+  return true;
+}
+
+// 初始化极简记忆留言板 + 管理员五合一标签与内容管理台控制器
+const guestbookCtrl = createGuestbookController({
   showToast,
   onAdminDataChanged: () => ugcCtrl.reload(true),
   onLocateUV: (u, v) => {
     if (!currentData) return;
     const { x, z } = uvToWorld(u, v, currentData.meta.worldSize || 566);
     flyTo([x + 28, 30, z + 34], [x, 3, z]);
+  },
+  getBuildingPins: getAdminBuildingPins,
+  onDeleteBuildingPin: adminDeleteBuildingPin,
+  onRestoreBuildingPin: adminRestoreBuildingPin,
+  onRenameBuildingPin: adminRenameBuildingPin,
+  onAdminAuthChanged: () => {
+    if (currentMemoryBuilding && memoryModal.classList.contains('open')) {
+      openMemoryCard(currentMemoryBuilding);
+    }
   }
 });
 
