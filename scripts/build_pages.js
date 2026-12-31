@@ -80,13 +80,71 @@ execFileSync(
 
 const jsBuf = fs.readFileSync(tmpJs);
 const cssBuf = fs.readFileSync(tmpCss);
-const jsName = `app.${contentHash8(jsBuf)}.js`;
-const cssName = `style.${contentHash8(cssBuf)}.css`;
+const jsHash = contentHash8(jsBuf);
+const cssHash = contentHash8(cssBuf);
+const jsName = `app.${jsHash}.js`;
+const cssName = `style.${cssHash}.css`;
 
 fs.renameSync(tmpJs, path.join(OUT, jsName));
 fs.renameSync(tmpCss, path.join(OUT, cssName));
 
-// 2) 生成指向哈希单文件包的生产版 index.html（不再使用 <script type="module">，100% 兼容所有微信版本！）
+// 2) 生成轻量 Service Worker（缓存哈希 JS/CSS 与地图数据，老街坊二次打开 0ms 秒开；API 与首页永远网络优先）
+const swVersion = `hhht-3d-${jsHash}-${cssHash}`;
+const swContent = `const CACHE_NAME = '${swVersion}';
+const CORE_ASSETS = ['./${jsName}', './${cssName}', './data/community.json'];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(CACHE_NAME).then((c) => c.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
+
+  // 哈希脚本与样式：缓存优先，秒开！
+  if (/^\\/(app|style)\\.[0-9a-f]{8}\\.(js|css)$/.test(url.pathname) || url.pathname.startsWith('/assets/')) {
+    e.respondWith(
+      caches.match(req).then((cached) => cached || fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+        }
+        return res;
+      }))
+    );
+    return;
+  }
+
+  // 首页与 community.json：网络优先，弱网/离线回退缓存
+  if (req.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/data/community.json') {
+    e.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req))
+    );
+  }
+});
+`;
+fs.writeFileSync(path.join(OUT, 'sw.js'), swContent, 'utf8');
+
+// 3) 生成指向哈希单文件包的生产版 index.html（并注册轻量 sw.js，不再使用 <script type="module">）
 let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 html = html.replace(
   /<link\s+rel="stylesheet"\s+href="\.\/src\/style\.css(?:\?[^"]*)?"\s*\/?>/,
@@ -94,19 +152,22 @@ html = html.replace(
 );
 html = html.replace(
   /<script\s+type="module"\s+src="\.\/src\/main\.js(?:\?[^"]*)?"><\/script>/,
-  `<script defer src="./${jsName}"></script>`
+  `<script defer src="./${jsName}"></script>\n  <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}</script>`
 );
 if (!html.includes(jsName) || !html.includes(cssName)) {
   throw new Error('生产版 index.html 替换哈希脚本/样式失败，请检查 index.html 模板');
 }
 fs.writeFileSync(path.join(OUT, 'index.html'), html, 'utf8');
 
-// 3) 复制静态图片资源与公开地图数据（严禁复制 data/guestbook.json！）
+// 4) 复制静态图片资源（仅保留 satellite_2004.jpg，按需懒加载）与公开地图数据（严禁复制 data/guestbook.json！）
 copyDirRecursive(path.join(ROOT, 'assets'), path.join(OUT, 'assets'));
 copyFileSafe(path.join(ROOT, 'data', 'community.json'), path.join(OUT, 'data', 'community.json'));
 
-// 4) Cloudflare Pages 缓存策略（哈希包强缓存，HTML 每次即时校验）
-const headersContent = `/assets/*
+// 5) Cloudflare Pages 缓存策略（哈希包强缓存，HTML 与 sw.js 每次即时校验）
+const headersContent = `/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/assets/*
   Cache-Control: public, max-age=2592000, immutable
 
 /app.*.js

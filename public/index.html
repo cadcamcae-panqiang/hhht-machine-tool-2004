@@ -44,7 +44,7 @@
       </div>
     </div>
     <div class="hud-collapsible">
-      <div class="brand-sub">东西 500m 校准 · 融合实拍建筑老照片 13 张</div>
+      <div class="brand-sub">东西 500m 校准 · 复古微缩 3D 社区</div>
 
       <div class="mode-tabs">
         <button class="mode-btn active" data-mode="orbit">🛰️ 鸟瞰沙盘</button>
@@ -55,7 +55,6 @@
       <div class="toggle-row" style="margin-top:10px;padding-top:9px;border-top:1px dashed rgba(94,82,65,0.25);">
         <label><input id="toggleSat" type="checkbox" /> 卫星底图</label>
         <label><input id="togglePins" type="checkbox" checked /> 记忆气泡</label>
-        <label><input id="toggleBillboards" type="checkbox" checked /> 实景画框</label>
       </div>
       <div id="statsText" class="stats-bar">正在统计大院建筑…</div>
       <div id="controlTipText" class="mouse-tip">左键点选/按住平移 · 中键旋转 · 滚轮缩放 · 右键全览</div>
@@ -171,7 +170,7 @@
     <h2 id="memTitle">建筑记忆标题</h2>
     <p id="memStory"></p>
     <div class="mem-actions">
-      <button id="btnEditFromMemory" class="primary-btn">✏️ 修改名称 / 上传老照片 / 写故事</button>
+      <button id="btnEditFromMemory" class="primary-btn">✏️ 修改名称 / 写故事 / 上传照片</button>
     </div>
   </section>
 
@@ -412,6 +411,7 @@
     </section>
   </div>
 
-  <script defer src="./app.b72c9752.js"></script>
+  <script defer src="./app.095d8ecd.js"></script>
+  <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}</script>
 </body>
 </html>

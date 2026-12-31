@@ -29,7 +29,7 @@ import { createEditorController } from './editor.js';
 import { createGuestbookController } from './guestbook.js';
 import { createNostalgiaAudioController } from './audio.js';
 
-const STORAGE_KEY = 'hhht_machine_tool_2004_v28';
+const STORAGE_KEY = 'hhht_machine_tool_2004_v29';
 
 // =========================================================================
 // 1. 场景、渲染器与灯光初始化
@@ -251,16 +251,11 @@ function buildGround(data) {
   innerGround.userData = { kind: 'ground' };
   groundGroup.add(innerGround);
 
-  // 2004 历史卫星图叠加层（可实时滑动透明度 0% ~ 100%！）
-  const texLoader = new THREE.TextureLoader();
-  const satTex = texLoader.load(data.meta.satelliteImage || './assets/satellite_2004.jpg');
-  satTex.colorSpace = THREE.SRGBColorSpace;
-  satTex.anisotropy = 8;
-
+  // 卫星底图叠加层（按需懒加载：默认隐藏时不占首屏流量，勾选「卫星底图」或进入校准模式才下载）
   satelliteMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(W, W),
     new THREE.MeshLambertMaterial({
-      map: satTex,
+      color: 0xffffff,
       transparent: true,
       opacity: satOpacity,
       depthWrite: false
@@ -269,7 +264,12 @@ function buildGround(data) {
   satelliteMesh.rotation.x = -Math.PI / 2;
   satelliteMesh.position.y = 0.04;
   satelliteMesh.receiveShadow = true;
-  satelliteMesh.userData = { kind: 'ground' };
+  satelliteMesh.visible = false;
+  satelliteMesh.userData = {
+    kind: 'ground',
+    satUrl: data.meta.satelliteImage || './assets/satellite_2004.jpg',
+    satLoaded: false
+  };
   groundGroup.add(satelliteMesh);
 
   // 绘制道路（略高于底图，半透明柔和融合，不完全盖死卫星纹理）
@@ -3166,18 +3166,21 @@ function openMemoryCard(building) {
   document.getElementById('memTitle').textContent = mem.title || building.name;
   document.getElementById('memStory').textContent = mem.story || '暂无文字故事，欢迎点击下方补充记忆。';
 
+  const photoWrapEl = memoryModal.querySelector('.mem-photo-wrap');
   if (Array.isArray(mem.photos) && mem.photos.length > 0) {
     activeGallery = mem.photos;
   } else if (mem.photo) {
     activeGallery = [{ src: mem.photo, caption: mem.photoCaption || '老社区实拍记忆' }];
   } else {
-    activeGallery = [{
-      src: generateVintagePlaceholderPhoto(mem.title || building.name, mem.year || '老厂记忆'),
-      caption: mem.photoCaption || '提示：点击下方「编辑 / 上传老照片」即可替换'
-    }];
+    activeGallery = [];
   }
   activeGalleryIdx = 0;
-  renderGallerySlide();
+  if (photoWrapEl) {
+    photoWrapEl.style.display = activeGallery.length > 0 ? 'block' : 'none';
+  }
+  if (activeGallery.length > 0) {
+    renderGallerySlide();
+  }
 
   memoryModal.classList.add('open');
 }
@@ -3700,10 +3703,22 @@ if (lmBarEl) {
 // =========================================================================
 const toggleSatEl = document.getElementById('toggleSat');
 
+function ensureSatelliteTexture() {
+  if (!satelliteMesh || !satelliteMesh.userData || satelliteMesh.userData.satLoaded) return;
+  satelliteMesh.userData.satLoaded = true;
+  const texLoader = new THREE.TextureLoader();
+  const satTex = texLoader.load(satelliteMesh.userData.satUrl || './assets/satellite_2004.jpg');
+  satTex.colorSpace = THREE.SRGBColorSpace;
+  satTex.anisotropy = 4;
+  satelliteMesh.material.map = satTex;
+  satelliteMesh.material.needsUpdate = true;
+}
+
 function syncSatelliteDisplay() {
   const effectiveVisible = showSatellite && satOpacity > 0.01;
   if (toggleSatEl) toggleSatEl.checked = effectiveVisible;
   if (satelliteMesh) {
+    if (effectiveVisible) ensureSatelliteTexture();
     satelliteMesh.material.opacity = satOpacity;
     satelliteMesh.visible = effectiveVisible;
   }
@@ -3736,10 +3751,13 @@ document.getElementById('togglePins').addEventListener('change', (e) => {
   showPins = e.target.checked;
 });
 
-document.getElementById('toggleBillboards').addEventListener('change', (e) => {
-  showBillboards = e.target.checked;
-  envRefs.billboards.forEach((bb) => { bb.visible = showBillboards; });
-});
+const toggleBillboardsEl = document.getElementById('toggleBillboards');
+if (toggleBillboardsEl) {
+  toggleBillboardsEl.addEventListener('change', (e) => {
+    showBillboards = e.target.checked;
+    envRefs.billboards.forEach((bb) => { bb.visible = showBillboards; });
+  });
+}
 
 let toastTimer = null;
 function showToast(msg) {
@@ -3753,14 +3771,9 @@ function showToast(msg) {
 function updateStats() {
   if (!currentData) return;
   const memCount = currentData.buildings.filter((b) => b.memory).length;
-  const photoCount = currentData.buildings.reduce((sum, b) => {
-    if (!b.memory) return sum;
-    if (Array.isArray(b.memory.photos) && b.memory.photos.length) return sum + b.memory.photos.length;
-    return sum + (b.memory.photo ? 1 : 0);
-  }, 0);
   const el = document.getElementById('statsText');
   if (el) {
-    el.textContent = `建筑 ${currentData.buildings.length} 栋 · 实拍老照片 ${photoCount} 张 · 记忆点 ${memCount} 个`;
+    el.textContent = `建筑 ${currentData.buildings.length} 栋 · 记忆点 ${memCount} 个`;
   }
 }
 
