@@ -2686,7 +2686,7 @@ function updateRoamerPinEl(agent) {
 
   agent.pinEl.className = `roamer-pin ${agent.isAdmin ? 'is-admin' : (agent.isMine ? 'is-mine' : 'is-guest')}${isFollowed ? ' is-followed' : ''}`;
   if (agent.isAdmin) {
-    agent.pinEl.innerHTML = `<span class="roamer-role-tag">⭐ 管理员</span><span>${safeName} · ${verb}：${safeStop}</span>`;
+    agent.pinEl.innerHTML = `<span class="roamer-role-tag">${safeName}</span><span>${verb}：${safeStop}</span>`;
   } else if (agent.isMine) {
     agent.pinEl.innerHTML = `<span class="roamer-role-tag">✨ 我</span><span>${safeName} · ${verb}：${safeStop}</span>`;
   } else {
@@ -2709,7 +2709,7 @@ function updateRoamerHudText() {
   const stopName = escapeRoamerHtml(target.targetStop ? target.targetStop.label : '大院街区');
   const nextName = escapeRoamerHtml(target.nextPreviewStop ? target.nextPreviewStop.label : '下一处地标');
   const whoLabel = target.isAdmin
-    ? `⭐ 管理员 · ${escapeRoamerHtml(target.name)}`
+    ? `🚶 ${escapeRoamerHtml(target.name)}`
     : (target.isMine ? `✨ 我的小人 · ${escapeRoamerHtml(target.name)}` : `🚶 老街坊 · ${escapeRoamerHtml(target.name)}`);
   const actionTxt = target.mode === 'dwell'
     ? `<strong>${whoLabel}</strong> 正在参观「${stopName}」· 下一站 ${nextName}`
@@ -2758,7 +2758,7 @@ function startFollowRoamer(targetId = ADMIN_ROAMER_ID) {
   const p = agent.pos;
   flyTo([p.x + 24, 24, p.z + 30], [p.x, 1.8, p.z]);
   updateRoamerHudText();
-  const title = agent.isAdmin ? `管理员 · ${agent.name}` : agent.name;
+  const title = agent.name;
   showToast(`已开始跟着「${title}」溜达！可随时滚轮缩放或中键旋转查看四周`);
 }
 
@@ -2783,7 +2783,7 @@ function createRoamerAgentInstance({ id, name, style, isAdmin = false, isMine = 
 
   const pinEl = document.createElement('button');
   pinEl.className = 'roamer-pin';
-  pinEl.title = isAdmin ? '点击跟着管理员「潘强」逛大院' : `点击跟着「${name}」逛大院`;
+  pinEl.title = `点击跟着「${name}」逛大院`;
   pinEl.onclick = (e) => {
     e.stopPropagation();
     startFollowRoamer(id);
@@ -2835,10 +2835,10 @@ function initRoamer(W) {
   roamerState.agents = [];
   roamerState.stops = collectRoamerStops(W);
 
-  // 第 0 位常驻主角：管理员 · 潘强（明黄小草帽 + 薄荷青夹克）
+  // 第 0 位常驻主角：小强（明黄小草帽 + 薄荷青夹克）
   const panqiang = createRoamerAgentInstance({
     id: ADMIN_ROAMER_ID,
-    name: '潘强',
+    name: '小强',
     style: 'admin',
     isAdmin: true,
     isMine: false,
@@ -4142,7 +4142,7 @@ function buildLandmarkBar() {
     });
 
     if (idx === 0) {
-      makeBtn('lm_roamer', '🚶', '跟着潘强溜达', false, () => {
+      makeBtn('lm_roamer', '🚶', '跟着小强溜达', false, () => {
         if (roamerState.followedId === ADMIN_ROAMER_ID) {
           stopFollowRoamer();
         } else {

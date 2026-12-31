@@ -281,7 +281,7 @@ export function createGuestbookController({
 
     if (adminRoamersList) {
       if (!adminUgc.roamers.length) {
-        adminRoamersList.innerHTML = `<div class="gb-empty">目前仅有常驻管理员「潘强」在院里溜达，还没有其他老街坊派出小人。</div>`;
+        adminRoamersList.innerHTML = `<div class="gb-empty">目前仅有常驻「小强」在院里溜达，还没有其他老街坊派出小人。</div>`;
       } else {
         adminRoamersList.innerHTML = adminUgc.roamers.map((r) => {
           const st = ROAMER_STYLE_PRESETS[r.style] || ROAMER_STYLE_PRESETS.blue;
