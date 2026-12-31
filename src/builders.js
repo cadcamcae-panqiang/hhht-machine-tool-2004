@@ -717,46 +717,92 @@ export function buildBuilding(item, worldSize, envRefs) {
     return group;
   }
 
-  const { map, emissiveMap } = getFacadeTextures(type, item.wallColor, item.floors || 1);
+  const isBungalow = type === 'bungalow';
+  // 居民长排平房统一按 8 户人家划分（门窗重复数与 8 户小院隔墙、8 扇院门严格 1:1 对位！）
+  const bungalowUnitCount = isBungalow
+    ? (w >= 30 ? 8 : (w >= 18 ? 4 : (w >= 10 ? 2 : 1)))
+    : 1;
 
-  // 按建筑长度动态重复贴图，避免拉长变形
-  const mapLong = map.clone();
-  mapLong.needsUpdate = true;
-  mapLong.repeat.set(Math.max(1, Math.round(w / 14)), 1);
-
-  const emLong = emissiveMap.clone();
-  emLong.needsUpdate = true;
-  emLong.repeat.set(Math.max(1, Math.round(w / 14)), 1);
-
-  const mapShort = map.clone();
-  mapShort.needsUpdate = true;
-  mapShort.repeat.set(Math.max(1, Math.round(d / 14)), 1);
-
-  const emShort = emissiveMap.clone();
-  emShort.needsUpdate = true;
-  emShort.repeat.set(Math.max(1, Math.round(d / 14)), 1);
-
-  const matLong = new THREE.MeshLambertMaterial({
-    map: mapLong,
-    emissive: new THREE.Color(0xffb85c),
-    emissiveMap: emLong,
-    emissiveIntensity: 0
-  });
-  const matShort = new THREE.MeshLambertMaterial({
-    map: mapShort,
-    emissive: new THREE.Color(0xffb85c),
-    emissiveMap: emShort,
-    emissiveIntensity: 0
-  });
+  let matFront = null;
+  let matBack = null;
+  let matShort = null;
   const matPlain = new THREE.MeshLambertMaterial({ color: item.wallColor || '#dfd5c3' });
   const roofMat = new THREE.MeshLambertMaterial({ color: item.roofColor || '#7d8f8e' });
 
-  envRefs.litMaterials.push(matLong, matShort);
+  if (isBungalow) {
+    const frontTex = getFacadeTextures('bungalow_unit_front', item.wallColor, 1);
+    const backTex = getFacadeTextures('bungalow_unit_back', item.wallColor, 1);
+    const plainTex = getFacadeTextures('bungalow_plain', item.wallColor, 1);
 
-  // 主体盒体
+    const mapF = frontTex.map.clone();
+    mapF.needsUpdate = true;
+    mapF.repeat.set(bungalowUnitCount, 1);
+    const emF = frontTex.emissiveMap.clone();
+    emF.needsUpdate = true;
+    emF.repeat.set(bungalowUnitCount, 1);
+
+    const mapB = backTex.map.clone();
+    mapB.needsUpdate = true;
+    mapB.repeat.set(bungalowUnitCount, 1);
+    const emB = backTex.emissiveMap.clone();
+    emB.needsUpdate = true;
+    emB.repeat.set(bungalowUnitCount, 1);
+
+    matFront = new THREE.MeshLambertMaterial({
+      map: mapF,
+      emissive: new THREE.Color(0xffb85c),
+      emissiveMap: emF,
+      emissiveIntensity: 0
+    });
+    matBack = new THREE.MeshLambertMaterial({
+      map: mapB,
+      emissive: new THREE.Color(0xffb85c),
+      emissiveMap: emB,
+      emissiveIntensity: 0
+    });
+    // 东西两头山墙：完全无门无窗的实心红砖墙
+    matShort = new THREE.MeshLambertMaterial({ map: plainTex.map });
+    envRefs.litMaterials.push(matFront, matBack);
+  } else {
+    const { map, emissiveMap } = getFacadeTextures(type, item.wallColor, item.floors || 1);
+
+    // 按建筑长度动态重复贴图，避免拉长变形
+    const mapLong = map.clone();
+    mapLong.needsUpdate = true;
+    mapLong.repeat.set(Math.max(1, Math.round(w / 14)), 1);
+
+    const emLong = emissiveMap.clone();
+    emLong.needsUpdate = true;
+    emLong.repeat.set(Math.max(1, Math.round(w / 14)), 1);
+
+    const mapShort = map.clone();
+    mapShort.needsUpdate = true;
+    mapShort.repeat.set(Math.max(1, Math.round(d / 14)), 1);
+
+    const emShort = emissiveMap.clone();
+    emShort.needsUpdate = true;
+    emShort.repeat.set(Math.max(1, Math.round(d / 14)), 1);
+
+    matFront = new THREE.MeshLambertMaterial({
+      map: mapLong,
+      emissive: new THREE.Color(0xffb85c),
+      emissiveMap: emLong,
+      emissiveIntensity: 0
+    });
+    matBack = matFront;
+    matShort = new THREE.MeshLambertMaterial({
+      map: mapShort,
+      emissive: new THREE.Color(0xffb85c),
+      emissiveMap: emShort,
+      emissiveIntensity: 0
+    });
+    envRefs.litMaterials.push(matFront, matShort);
+  }
+
+  // 主体盒体（BoxGeometry 面序：+X东, -X西, +Y顶, -Y底, +Z南正面, -Z北背面）
   const bodyGeo = new THREE.BoxGeometry(w, h, d);
   const bodyMesh = new THREE.Mesh(bodyGeo, [
-    matShort, matShort, roofMat, matPlain, matLong, matLong
+    matShort, matShort, roofMat, matPlain, matFront, matBack
   ]);
   bodyMesh.position.y = h / 2;
   bodyMesh.castShadow = true;
@@ -841,32 +887,32 @@ export function buildBuilding(item, worldSize, envRefs) {
     addOutline(roof);
     group.add(roof);
 
-    // 小砖烟囱（每排 2 个，超有生活气息）
+    // 小砖烟囱（8 户两户合用 1 座，共 4 座对称立于屋脊，超有北方老厂生活气息）
     const chimMat = new THREE.MeshLambertMaterial({ color: 0x8d5243 });
-    const chimCount = Math.max(1, Math.min(3, Math.floor(w / 14)));
+    const chimCount = bungalowUnitCount >= 8 ? 4 : Math.max(1, Math.round(bungalowUnitCount / 2));
     for (let i = 0; i < chimCount; i++) {
-      const cx = -w * 0.35 + (chimCount === 1 ? w * 0.35 : (w * 0.7 * i) / (chimCount - 1));
-      const chim = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.5, 0.65), chimMat);
-      chim.position.set(cx, h + ridgeH * 0.75, -d * 0.15);
+      const cx = -w / 2 + (w / chimCount) * (i + 0.5);
+      const chim = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.45, 0.62), chimMat);
+      chim.position.set(cx, h + ridgeH * 0.75, -d * 0.14);
       group.add(chim);
     }
 
-    // 户户独门小院：1.8 米高红砖围墙（东西两端+户间隔墙+南围墙）+ 每户深绿双开小院门 + 院内方砖地坪！
-    // 院子南北宽度严格 1:1 等于平房宽度（yardD = d）；厂幼儿园、教工排房及大跨度公共平房（d > 8）不建户户小院
+    // 户户独门小院：1.8 米高红砖围墙（东西两端+户间隔墙+南围墙）+ 8 户每户深绿双开小院门 + 院内方砖地坪！
+    // 院子南北宽度严格 1:1 等于平房宽度（yardD = d），户数与正立面 8 户门窗严格 1:1 对齐！
     if (d <= 8 && !(item.id && (item.id.startsWith('b_kinder_') || item.id.startsWith('bungalow_教工排房_')))) {
       const wallH = 1.8;
       const yardD = d;
-      const wallT = 0.28;
+      const wallT = 0.26;
       const zStart = d / 2;
       const zFront = d / 2 + yardD;
-      const unitCount = w >= 26 ? 5 : (w >= 14 ? 3 : 1);
+      const unitCount = bungalowUnitCount;
       const unitW = w / unitCount;
 
       const wallBoxes = [];
       const capBoxes = [];
       const doorBoxes = [];
 
-      // 1) 南北向隔墙（两端外墙 + 每两户之间隔墙，共 unitCount + 1 道，高 1.8m）
+      // 1) 南北向隔墙（两端外墙 + 每两户之间隔墙，8 户共 9 道，高 1.8m）
       for (let i = 0; i <= unitCount; i++) {
         const gx = -w / 2 + i * unitW;
         wallBoxes.push({ x: gx, y: wallH / 2, z: zStart + yardD / 2, w: wallT, h: wallH, d: yardD + wallT });
@@ -874,8 +920,8 @@ export function buildBuilding(item, worldSize, envRefs) {
       }
 
       // 2) 每户南围墙（中间留真实豁口）+ 红砖小门垛 + 水泥门眉 + 复古深绿双开小院门
-      const gateW = Math.min(2.15, unitW * 0.36);
-      const gateH = 1.74;
+      const gateW = Math.min(1.65, unitW * 0.36);
+      const gateH = 1.72;
       for (let i = 0; i < unitCount; i++) {
         const leftX = -w / 2 + i * unitW;
         const rightX = leftX + unitW;

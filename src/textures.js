@@ -51,7 +51,115 @@ export function getFacadeTextures(type, wallColor = '#e2d5bf', floors = 5) {
   ctx.fillStyle = 'rgba(72, 68, 62, 0.28)';
   ctx.fillRect(0, H - 22, W, 22);
 
-  if (type === 'bungalow') {
+  if (type === 'bungalow_plain') {
+    // 红砖平房东西两头山墙：同款横向砖缝与水泥墙裙，完全无门无窗
+    ctx.strokeStyle = 'rgba(92, 50, 38, 0.22)';
+    ctx.lineWidth = 1;
+    for (let y = 12; y < H - 22; y += 14) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+  } else if (type === 'bungalow_unit_front') {
+    // 红砖平房单户朝南院内立面（与 8 户小院隔墙 1:1 严格对齐：每户 1 扇深绿房门 + 1 扇宽大三格白框窗）
+    ctx.strokeStyle = 'rgba(92, 50, 38, 0.22)';
+    ctx.lineWidth = 1;
+    for (let y = 12; y < H - 22; y += 14) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+    // 户间极淡砖柱分隔线（与院墙隔墙对齐）
+    ctx.fillStyle = 'rgba(84, 46, 34, 0.16)';
+    ctx.fillRect(0, 0, 5, H - 22);
+    ctx.fillRect(W - 5, 0, 5, H - 22);
+
+    // 左侧：1 扇老式深绿木门（含顶部亮子小窗）
+    const dx = 28;
+    const dy = H - 144;
+    const dw = 56;
+    const dh = 122;
+    ctx.fillStyle = '#3f634f';
+    ctx.fillRect(dx, dy, dw, dh);
+    ctx.strokeStyle = '#e9e1d2';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(dx, dy, dw, dh);
+    // 门顶亮子玻璃
+    ctx.fillStyle = '#3a505c';
+    ctx.fillRect(dx + 5, dy + 5, dw - 10, 22);
+    ctx.strokeStyle = '#e9e1d2';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(dx + dw / 2, dy + 5);
+    ctx.lineTo(dx + dw / 2, dy + 27);
+    ctx.stroke();
+
+    // 右侧：1 扇宽大三格白框老玻璃窗
+    const wx = 104;
+    const wy = H - 142;
+    const ww = 124;
+    const wh = 74;
+    ctx.fillStyle = '#3c525f';
+    ctx.fillRect(wx, wy, ww, wh);
+    ctx.strokeStyle = '#f2eadb';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(wx, wy, ww, wh);
+    // 窗台石条
+    ctx.fillStyle = '#cfc5b4';
+    ctx.fillRect(wx - 4, wy + wh + 1, ww + 8, 7);
+    // 三格竖棂 + 上横亮子
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(wx + ww / 3, wy);
+    ctx.lineTo(wx + ww / 3, wy + wh);
+    ctx.moveTo(wx + (ww * 2) / 3, wy);
+    ctx.lineTo(wx + (ww * 2) / 3, wy + wh);
+    ctx.moveTo(wx, wy + wh * 0.32);
+    ctx.lineTo(wx + ww, wy + wh * 0.32);
+    ctx.stroke();
+
+    // 傍晚暖黄灯光
+    ectx.fillStyle = '#ffcb77';
+    ectx.fillRect(wx + 4, wy + 4, ww - 8, wh - 8);
+    ectx.fillRect(dx + 6, dy + 6, dw - 12, 20);
+  } else if (type === 'bungalow_unit_back') {
+    // 红砖平房单户朝北胡同背立面（北方排房背墙不开门，每户正中 1 扇双格保暖后窗）
+    ctx.strokeStyle = 'rgba(92, 50, 38, 0.22)';
+    ctx.lineWidth = 1;
+    for (let y = 12; y < H - 22; y += 14) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(84, 46, 34, 0.14)';
+    ctx.fillRect(0, 0, 4, H - 22);
+    ctx.fillRect(W - 4, 0, 4, H - 22);
+
+    const wx = 78;
+    const wy = H - 146;
+    const ww = 100;
+    const wh = 64;
+    ctx.fillStyle = '#3c525f';
+    ctx.fillRect(wx, wy, ww, wh);
+    ctx.strokeStyle = '#f2eadb';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(wx, wy, ww, wh);
+    ctx.fillStyle = '#cfc5b4';
+    ctx.fillRect(wx - 4, wy + wh + 1, ww + 8, 6);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(wx + ww / 2, wy);
+    ctx.lineTo(wx + ww / 2, wy + wh);
+    ctx.moveTo(wx, wy + wh * 0.36);
+    ctx.lineTo(wx + ww, wy + wh * 0.36);
+    ctx.stroke();
+
+    ectx.fillStyle = '#ffcb77';
+    ectx.fillRect(wx + 4, wy + 4, ww - 8, wh - 8);
+  } else if (type === 'bungalow') {
     // 红砖平房：横竖砖缝 + 温暖木窗 + 绿铁/木门
     ctx.strokeStyle = 'rgba(92, 50, 38, 0.22)';
     ctx.lineWidth = 1;
