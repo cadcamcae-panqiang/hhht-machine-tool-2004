@@ -3367,15 +3367,26 @@ function applySeason(season, silent = false) {
 const pinLayer = document.getElementById('pinLayer');
 const pinItems = [];
 
-// 桌面鼠标 & 手机触控统一双击触发器（单击绝不误弹标签或卡片，360ms 内连点两下即触发）
+// 桌面鼠标原生 dblclick + 手机触控 480ms 双点双保险（带去重锁，单击绝不误弹标签或卡片）
 function bindDoubleActivate(el, onDouble) {
   let lastTapAt = 0;
+  let lastFiredAt = 0;
+  const fire = (e) => {
+    const now = performance.now();
+    if (now - lastFiredAt < 260) return;
+    lastFiredAt = now;
+    lastTapAt = 0;
+    onDouble(e);
+  };
+  el.addEventListener('dblclick', (e) => {
+    e.stopPropagation();
+    fire(e);
+  });
   el.addEventListener('click', (e) => {
     e.stopPropagation();
     const now = performance.now();
-    if (now - lastTapAt <= 360) {
-      lastTapAt = 0;
-      onDouble(e);
+    if (now - lastTapAt <= 480 && now - lastFiredAt >= 260) {
+      fire(e);
     } else {
       lastTapAt = now;
     }
@@ -3853,10 +3864,24 @@ const handlePointerEnd = (e) => {
 window.addEventListener('pointerup', handlePointerEnd);
 window.addEventListener('pointercancel', handlePointerEnd);
 
-// 统一画布双击判定（同时兼容桌面鼠标双击与手机触控双次轻点；单击不误弹任何标签/填写框）
+// 统一画布双击判定（同时兼容桌面原生 dblclick 与手机触控 480ms 双点；单击绝不误弹任何标签/填写框）
 let lastCanvasTapTime = 0;
 let lastCanvasTapX = 0;
 let lastCanvasTapY = 0;
+let lastCanvasDoubleFiredAt = 0;
+
+function fireCanvasDouble(clientX, clientY) {
+  const now = performance.now();
+  if (now - lastCanvasDoubleFiredAt < 260) return;
+  lastCanvasDoubleFiredAt = now;
+  lastCanvasTapTime = 0;
+  handleCanvasDoubleActivate(clientX, clientY);
+}
+
+renderer.domElement.addEventListener('dblclick', (e) => {
+  if (e.button !== 0 || hadMultiTouchInGesture) return;
+  fireCanvasDouble(e.clientX, e.clientY);
+});
 
 function handleCanvasDoubleActivate(clientX, clientY) {
   if (document.body.classList.contains('is-zen-preview')) return;
@@ -3931,10 +3956,11 @@ renderer.domElement.addEventListener('click', (e) => {
   if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 9) return;
 
   const now = performance.now();
-  const isDoubleTap = (now - lastCanvasTapTime <= 360) && (Math.hypot(e.clientX - lastCanvasTapX, e.clientY - lastCanvasTapY) <= 22);
+  const isDoubleTap = (now - lastCanvasTapTime <= 480)
+    && (now - lastCanvasDoubleFiredAt >= 260)
+    && (Math.hypot(e.clientX - lastCanvasTapX, e.clientY - lastCanvasTapY) <= 24);
   if (isDoubleTap) {
-    lastCanvasTapTime = 0;
-    handleCanvasDoubleActivate(e.clientX, e.clientY);
+    fireCanvasDouble(e.clientX, e.clientY);
     return;
   }
   lastCanvasTapTime = now;
