@@ -3441,3 +3441,232 @@ export function buildRoamerPerson() {
   g.scale.setScalar(1.28);
   return g;
 }
+
+/**
+ * 构建玩家在大院中自由添置的 8 种复古 3D 小物件
+ * propType: ugc_poplar | ugc_lawn | ugc_trashbin | ugc_bench | ugc_flowerbed | ugc_stonetable | ugc_lamp | ugc_bike
+ */
+export function buildUgcProp(item, worldSize, envRefs) {
+  const g = new THREE.Group();
+  const { x, z } = uvToWorld(item.u, item.v, worldSize);
+  g.position.set(x, 0, z);
+  g.rotation.y = item.rot || 0;
+  g.userData = { kind: 'ugc_prop', id: item.id, item };
+
+  const type = item.propType;
+
+  if (type === 'ugc_poplar') {
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.42, 3.8, 7),
+      new THREE.MeshLambertMaterial({ color: 0x7b634b })
+    );
+    trunk.position.y = 1.9;
+    trunk.castShadow = true;
+    const crownMat = new THREE.MeshLambertMaterial({ color: 0x56874a });
+    crownMat.userData = { summerColor: 0x56874a };
+    if (envRefs && envRefs.foliageMaterials) envRefs.foliageMaterials.push(crownMat);
+    const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.75, 5.2, 8), crownMat);
+    c1.position.y = 5.4;
+    c1.castShadow = true;
+    const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.25, 3.8, 8), crownMat);
+    c2.position.y = 7.8;
+    c2.castShadow = true;
+    g.add(trunk, c1, c2);
+  } else if (type === 'ugc_lawn') {
+    // 复古镶边小绿草坪（8m × 5.2m）
+    const curb = new THREE.Mesh(
+      new THREE.BoxGeometry(8.4, 0.24, 5.6),
+      new THREE.MeshLambertMaterial({ color: 0xc5bba8 })
+    );
+    curb.position.y = 0.12;
+    curb.receiveShadow = true;
+    const grassMat = new THREE.MeshLambertMaterial({ color: 0x679a55 });
+    grassMat.userData = { summerColor: 0x679a55 };
+    if (envRefs && envRefs.foliageMaterials) envRefs.foliageMaterials.push(grassMat);
+    const grass = new THREE.Mesh(new THREE.BoxGeometry(7.9, 0.16, 5.1), grassMat);
+    grass.position.y = 0.20;
+    grass.receiveShadow = true;
+    g.add(curb, grass);
+    // 几簇精致圆球灌木点缀
+    const shrubMat = new THREE.MeshLambertMaterial({ color: 0x4f7f43 });
+    shrubMat.userData = { summerColor: 0x4f7f43 };
+    if (envRefs && envRefs.foliageMaterials) envRefs.foliageMaterials.push(shrubMat);
+    [[-2.6, -1.3], [2.4, 1.2], [0.2, -1.4]].forEach(([sx, sz]) => {
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), shrubMat);
+      bush.position.set(sx, 0.56, sz);
+      bush.castShadow = true;
+      g.add(bush);
+    });
+  } else if (type === 'ugc_trashbin') {
+    // 80/90 年代街头经典深绿铁皮双格果皮箱
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 0.22, 0.8),
+      new THREE.MeshLambertMaterial({ color: 0xb7afa0 })
+    );
+    base.position.y = 0.11;
+    const binMat = new THREE.MeshLambertMaterial({ color: 0x2e6f56 });
+    const binL = new THREE.Mesh(new THREE.BoxGeometry(0.54, 1.12, 0.52), binMat);
+    binL.position.set(-0.32, 0.78, 0);
+    binL.castShadow = true;
+    const binR = new THREE.Mesh(new THREE.BoxGeometry(0.54, 1.12, 0.52), new THREE.MeshLambertMaterial({ color: 0x3b7c8f }));
+    binR.position.set(0.32, 0.78, 0);
+    binR.castShadow = true;
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(1.36, 0.14, 0.66),
+      new THREE.MeshLambertMaterial({ color: 0x47545a })
+    );
+    roof.position.y = 1.56;
+    roof.castShadow = true;
+    [-0.58, 0.58].forEach((px) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.4, 0.08), new THREE.MeshLambertMaterial({ color: 0x3a4347 }));
+      post.position.set(px, 0.88, 0);
+      g.add(post);
+    });
+    g.add(base, binL, binR, roof);
+  } else if (type === 'ugc_bench') {
+    // 红木条 + 黑色铸铁公园/大院长椅
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0xa45a38 });
+    const ironMat = new THREE.MeshLambertMaterial({ color: 0x2e353b });
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 0.72), woodMat);
+    seat.position.set(0, 0.68, 0.04);
+    seat.castShadow = true;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.56, 0.12), woodMat);
+    back.position.set(0, 1.12, -0.32);
+    back.rotation.x = -0.16;
+    back.castShadow = true;
+    [-1.12, 1.12].forEach((lx) => {
+      const legF = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.68, 0.12), ironMat);
+      legF.position.set(lx, 0.34, 0.28);
+      const legB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.16, 0.12), ironMat);
+      legB.position.set(lx, 0.58, -0.26);
+      g.add(legF, legB);
+    });
+    g.add(seat, back);
+  } else if (type === 'ugc_flowerbed') {
+    // 红砖矮花坛 + 盛开彩花
+    const rim = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.9, 2.0, 0.56, 10),
+      new THREE.MeshLambertMaterial({ color: 0xa84f3b })
+    );
+    rim.position.y = 0.28;
+    rim.castShadow = true;
+    const soil = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.64, 1.64, 0.14, 10),
+      new THREE.MeshLambertMaterial({ color: 0x5c4a3a })
+    );
+    soil.position.y = 0.52;
+    const leafMat = new THREE.MeshLambertMaterial({ color: 0x548a48 });
+    leafMat.userData = { summerColor: 0x548a48 };
+    if (envRefs && envRefs.foliageMaterials) envRefs.foliageMaterials.push(leafMat);
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(1.42, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), leafMat);
+    mound.position.y = 0.50;
+    mound.scale.set(1, 0.58, 1);
+    g.add(rim, soil, mound);
+    const flowerColors = [0xe85a4f, 0xf4c44e, 0xe87fa8, 0xff9b42];
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const r = i % 2 === 0 ? 0.92 : 0.45;
+      const fl = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 6, 6),
+        new THREE.MeshLambertMaterial({ color: flowerColors[i % flowerColors.length] })
+      );
+      fl.position.set(Math.cos(ang) * r, 0.98 + (i % 2) * 0.22, Math.sin(ang) * r);
+      g.add(fl);
+    }
+  } else if (type === 'ugc_stonetable') {
+    // 乘凉下象棋圆石桌 + 四张圆石凳
+    const stoneMat = new THREE.MeshLambertMaterial({ color: 0xd8d2c5 });
+    const darkStone = new THREE.MeshLambertMaterial({ color: 0xb9b2a4 });
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.92, 10), darkStone);
+    pillar.position.y = 0.46;
+    pillar.castShadow = true;
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.18, 14), stoneMat);
+    top.position.y = 0.98;
+    top.castShadow = true;
+    top.receiveShadow = true;
+    g.add(pillar, top);
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.34, 0.56, 10), stoneMat);
+      stool.position.set(Math.cos(ang) * 1.62, 0.28, Math.sin(ang) * 1.62);
+      stool.castShadow = true;
+      g.add(stool);
+    }
+  } else if (type === 'ugc_lamp') {
+    // 老式铁杆暖光路灯（接入傍晚自动亮灯！）
+    const poleMat = new THREE.MeshLambertMaterial({ color: 0x455056 });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 6.2, 8), poleMat);
+    pole.position.y = 3.1;
+    pole.castShadow = true;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.09, 0.09), poleMat);
+    arm.position.set(0.55, 6.05, 0);
+    const bulbMat = new THREE.MeshLambertMaterial({ color: 0xfff3cb, emissive: 0xffd27a, emissiveIntensity: 0 });
+    if (envRefs && envRefs.litMaterials) envRefs.litMaterials.push(bulbMat);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), bulbMat);
+    lamp.position.set(1.08, 5.88, 0);
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(2.6, 5.8, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffe299, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+    );
+    cone.position.set(1.08, 2.95, 0);
+    cone.visible = false;
+    if (envRefs && envRefs.lampCones) envRefs.lampCones.push(cone);
+    g.add(pole, arm, lamp, cone);
+  } else if (type === 'ugc_bike') {
+    // 停放在家门口的复古黑色二八大杠自行车
+    const frameMat = new THREE.MeshLambertMaterial({ color: 0x1e2226 });
+    const rimMat = new THREE.MeshLambertMaterial({ color: 0xcfd6dc });
+    const makeWheel = (zPos) => {
+      const wg = new THREE.Group();
+      wg.position.set(0, 0.44, zPos);
+      const tire = new THREE.Mesh(new THREE.TorusGeometry(0.40, 0.055, 6, 14), frameMat);
+      tire.rotation.y = Math.PI / 2;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.02, 5, 12), rimMat);
+      rim.rotation.y = Math.PI / 2;
+      wg.add(tire, rim);
+      return wg;
+    };
+    g.add(makeWheel(0.76), makeWheel(-0.76));
+    const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.18, 6), frameMat);
+    topBar.rotation.x = Math.PI / 2;
+    topBar.position.set(0, 0.96, 0.06);
+    const seatPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.84, 6), frameMat);
+    seatPost.position.set(0, 0.72, -0.32);
+    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.34), new THREE.MeshLambertMaterial({ color: 0x5c3b24 }));
+    saddle.position.set(0, 1.15, -0.34);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.96, 6), rimMat);
+    stem.position.set(0, 0.84, 0.62);
+    stem.rotation.x = -0.22;
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.76, 6), rimMat);
+    handle.rotation.z = Math.PI / 2;
+    handle.position.set(0, 1.28, 0.56);
+    g.add(topBar, seatPost, saddle, stem, handle);
+    g.scale.setScalar(1.22);
+  }
+
+  return g;
+}
+
+/**
+ * 构建玩家「标注我的家」3D 轻标杆（配合头顶悬浮卡通头像门牌气泡）
+ */
+export function buildHomeMarker(item, worldSize) {
+  const g = new THREE.Group();
+  const { x, z } = uvToWorld(item.u, item.v, worldSize);
+  const baseY = Math.max(0, Number(item.y) || 4.0);
+  g.position.set(x, baseY, z);
+  g.userData = { kind: 'ugc_home', id: item.id, item };
+
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.11, 2.2, 6),
+    new THREE.MeshLambertMaterial({ color: 0xc94935 })
+  );
+  pole.position.y = 1.1;
+  const knob = new THREE.Mesh(
+    new THREE.SphereGeometry(0.26, 10, 10),
+    new THREE.MeshLambertMaterial({ color: 0xf4c44e })
+  );
+  knob.position.y = 2.25;
+  g.add(pole, knob);
+  return g;
+}

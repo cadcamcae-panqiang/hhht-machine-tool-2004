@@ -1,10 +1,13 @@
 /**
- * 老厂记忆留言板前端模块
- * 规则：
- * - 游客可填写「姓名」「联系方式」「留言」提交给管理员，也可查看大家留言与管理员的官方回复；
- * - 游客之间不能互相留言/回复，且彼此不可见对方联系方式；
- * - 仅管理员登录后可查看完整联系方式、对任意留言进行官方回答（新增/修改）或删除留言。
+ * 极简老厂记忆留言板 + 管理员三合一审核后台（留言 / 家庭标注 / 玩家小物件）
+ * - 游客端：只需填「称呼 + 几句话」即可留言（无发邮件、无联系方式、游客间不可互评）
+ * - 管理员端（口令登录）：
+ *     1) 💬 留言管理：官方回复 / 屏蔽(隐藏保留) / 取消屏蔽 / 彻底删除
+ *     2) 🏡 家庭标注管理：定位查看 / 屏蔽 / 取消屏蔽 / 彻底删除
+ *     3) 🌱 玩家物件管理：定位查看 / 屏蔽 / 取消屏蔽 / 彻底删除
  */
+
+import { getAvatarMeta, getUgcPropMeta } from './ugc.js';
 
 const ADMIN_TOKEN_KEY = 'hhht_guestbook_admin_token';
 
@@ -21,7 +24,7 @@ function formatTextWithBreaks(str) {
   return escapeHtml(str).replace(/\r?\n/g, '<br>');
 }
 
-export function createGuestbookController({ showToast }) {
+export function createGuestbookController({ showToast, onAdminDataChanged, onLocateUV }) {
   const triggerBtn = document.getElementById('btnOpenGuestbook');
   const badgeEl = document.getElementById('gbCountBadge');
   const overlay = document.getElementById('guestbookOverlay');
@@ -36,89 +39,72 @@ export function createGuestbookController({ showToast }) {
   const btnAdminLoginSubmit = document.getElementById('btnAdminLoginSubmit');
   const btnAdminLoginCancel = document.getElementById('btnAdminLoginCancel');
 
-  // 站长邮箱直联栏
-  const adminNameEl = document.getElementById('gbAdminName');
-  const adminEmailLink = document.getElementById('gbAdminEmailLink');
-  const btnMailtoAdmin = document.getElementById('btnMailtoAdmin');
-  const btnCopyAdminEmail = document.getElementById('btnCopyAdminEmail');
-  const mailAutoStatusEl = document.getElementById('gbMailAutoStatus');
-  const btnTestSmtpEmail = document.getElementById('btnTestSmtpEmail');
+  // 管理员 3 合 1 导航栏（仅管理员登录后显示）
+  const adminTabsBar = document.getElementById('gbAdminTabs');
+  const adminTabBtns = document.querySelectorAll('.gb-admin-tab');
+  const guestbookView = document.getElementById('gbMessagesView');
+  const ugcHomesAdminView = document.getElementById('gbAdminHomesView');
+  const ugcPropsAdminView = document.getElementById('gbAdminPropsView');
+  const adminHomesList = document.getElementById('gbAdminHomesList');
+  const adminPropsList = document.getElementById('gbAdminPropsList');
 
-  // 游客表单区域
+  // 游客极简表单（姓名 + 几句话）
   const formEl = document.getElementById('gbForm');
   const nameInput = document.getElementById('gbName');
-  const contactInput = document.getElementById('gbContact');
   const contentInput = document.getElementById('gbContent');
   const submitBtn = document.getElementById('gbSubmitBtn');
 
-  // 列表区域
   const listWrap = document.getElementById('gbList');
   const listCountEl = document.getElementById('gbListCount');
 
   let adminToken = sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
   let isAdmin = false;
-  let adminContact = { name: '潘强', email: 'qiang.pan@cadcamcae.cn' };
-  let mailStatus = null;
+  let activeAdminTab = 'messages'; // 'messages' | 'homes' | 'props'
   let messages = [];
+  let adminUgc = { homes: [], props: [] };
   let activeReplyId = null;
   let isSubmitting = false;
 
   function authHeaders(extra = {}) {
     const headers = { ...extra };
-    if (adminToken) {
-      headers.Authorization = `Bearer ${adminToken}`;
-    }
+    if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
     return headers;
   }
 
+  function switchAdminTab(tab) {
+    activeAdminTab = tab;
+    adminTabBtns.forEach((b) => b.classList.toggle('active', b.dataset.adminTab === tab));
+    if (guestbookView) guestbookView.style.display = tab === 'messages' ? 'flex' : 'none';
+    if (ugcHomesAdminView) ugcHomesAdminView.style.display = tab === 'homes' ? 'flex' : 'none';
+    if (ugcPropsAdminView) ugcPropsAdminView.style.display = tab === 'props' ? 'flex' : 'none';
+  }
+
   function updateAdminUI() {
-    if (btnToggleAdminLogin) {
-      btnToggleAdminLogin.style.display = isAdmin ? 'none' : 'inline-flex';
-    }
-    if (adminBadgeWrap) {
-      adminBadgeWrap.style.display = isAdmin ? 'inline-flex' : 'none';
-    }
-    if (isAdmin && adminLoginBar) {
-      adminLoginBar.style.display = 'none';
-    }
-    if (adminNameEl) adminNameEl.textContent = adminContact.name || '潘强';
-    const mailtoHref = `mailto:${encodeURIComponent(adminContact.email)}?subject=${encodeURIComponent('【呼和浩特机床附件厂3D记忆大院】老街坊留言与资料提供')}`;
-    if (adminEmailLink) {
-      adminEmailLink.textContent = adminContact.email;
-      adminEmailLink.href = mailtoHref;
-    }
-    if (btnMailtoAdmin) {
-      btnMailtoAdmin.href = mailtoHref;
-    }
-    if (mailAutoStatusEl) {
-      if (isAdmin && mailStatus) {
-        mailAutoStatusEl.style.display = 'inline-flex';
-        mailAutoStatusEl.classList.toggle('enabled', Boolean(mailStatus.enabled));
-        if (mailStatus.kvBound === false) {
-          mailAutoStatusEl.textContent = '待绑定 Cloudflare KV';
-        } else {
-          mailAutoStatusEl.textContent = mailStatus.enabled
-            ? '自动提醒已开启'
-            : (mailStatus.kvBound ? '自动提醒待配 RESEND_API_KEY' : '自动提醒待配置发件箱');
-        }
-      } else {
-        mailAutoStatusEl.style.display = 'none';
-      }
-    }
-    if (btnTestSmtpEmail) {
-      btnTestSmtpEmail.style.display = isAdmin ? 'inline-flex' : 'none';
-    }
+    if (btnToggleAdminLogin) btnToggleAdminLogin.style.display = isAdmin ? 'none' : 'inline-flex';
+    if (adminBadgeWrap) adminBadgeWrap.style.display = isAdmin ? 'inline-flex' : 'none';
+    if (isAdmin && adminLoginBar) adminLoginBar.style.display = 'none';
+    if (adminTabsBar) adminTabsBar.style.display = isAdmin ? 'flex' : 'none';
+    if (!isAdmin) switchAdminTab('messages');
   }
 
   function updateBadgeCount() {
-    const count = messages.length;
+    const visibleCount = messages.filter((m) => !m.hidden).length;
     if (badgeEl) {
-      badgeEl.textContent = count > 99 ? '99+' : String(count);
-      badgeEl.style.display = count > 0 ? 'inline-flex' : 'none';
+      badgeEl.textContent = visibleCount > 99 ? '99+' : String(visibleCount);
+      badgeEl.style.display = visibleCount > 0 ? 'inline-flex' : 'none';
     }
     if (listCountEl) {
-      listCountEl.textContent = `共 ${count} 条留言`;
+      const hiddenCount = messages.filter((m) => m.hidden).length;
+      listCountEl.textContent = isAdmin && hiddenCount > 0
+        ? `共 ${messages.length} 条（含 ${hiddenCount} 条已屏蔽）`
+        : `共 ${messages.length} 条留言`;
     }
+    const tabMsg = document.querySelector('[data-admin-tab="messages"]');
+    const tabHome = document.querySelector('[data-admin-tab="homes"]');
+    const tabProp = document.querySelector('[data-admin-tab="props"]');
+    if (tabMsg) tabMsg.textContent = `💬 留言 (${messages.length})`;
+    if (tabHome) tabHome.textContent = `🏡 家庭标注 (${adminUgc.homes.length})`;
+    if (tabProp) tabProp.textContent = `🌱 玩家物件 (${adminUgc.props.length})`;
   }
 
   function renderList() {
@@ -126,168 +112,212 @@ export function createGuestbookController({ showToast }) {
     if (!listWrap) return;
 
     if (messages.length === 0) {
-      listWrap.innerHTML = `<div class="gb-empty">还没有留言，欢迎第一位老街坊留下记忆与线索！</div>`;
+      listWrap.innerHTML = `<div class="gb-empty">还没有留言，写几句对老厂大院的回忆吧！</div>`;
       return;
     }
 
-    listWrap.innerHTML = messages
-      .map((m) => {
-        const contactChip = isAdmin
-          ? `<span class="gb-contact-chip" title="仅管理员可见">📞 ${escapeHtml(m.contact || '未填')}</span>`
-          : '';
-        const deleteBtn = isAdmin
-          ? `<button type="button" class="gb-del-btn" data-del-id="${escapeHtml(m.id)}" title="管理员删除该留言">删除</button>`
-          : '';
+    listWrap.innerHTML = messages.map((m) => {
+      const hiddenTag = isAdmin && m.hidden ? `<span class="gb-hidden-pill">已屏蔽（游客不可见）</span>` : '';
+      const adminTopBtns = isAdmin
+        ? `
+          <button type="button" class="gb-hide-btn ${m.hidden ? 'is-restore' : ''}" data-hide-msg="${escapeHtml(m.id)}">
+            ${m.hidden ? '恢复显示' : '屏蔽'}
+          </button>
+          <button type="button" class="gb-del-btn" data-del-id="${escapeHtml(m.id)}">删除</button>
+        `
+        : '';
 
-        let replyBlock = '';
-        if (m.adminReply) {
-          replyBlock = `
-            <div class="gb-reply-box">
-              <div class="gb-reply-head">
-                <span class="gb-reply-badge">🏛️ 管理员回复</span>
-                <span class="gb-time">${escapeHtml(m.repliedAt || '')}</span>
+      let replyBlock = '';
+      if (m.adminReply) {
+        replyBlock = `
+          <div class="gb-reply-box">
+            <div class="gb-reply-head">
+              <span class="gb-reply-badge">🏛️ 管理员回复</span>
+              <span class="gb-time">${escapeHtml(m.repliedAt || '')}</span>
+            </div>
+            <div class="gb-reply-body">${formatTextWithBreaks(m.adminReply)}</div>
+          </div>
+        `;
+      } else if (!isAdmin) {
+        replyBlock = `<div class="gb-wait-tip">⏳ 等待管理员回复（游客之间不可互评）</div>`;
+      }
+
+      let adminActionHtml = '';
+      if (isAdmin) {
+        if (activeReplyId === m.id) {
+          adminActionHtml = `
+            <div class="gb-admin-reply-form">
+              <textarea class="gb-reply-textarea" data-reply-input="${escapeHtml(m.id)}" rows="2" maxlength="500" placeholder="输入管理员回复…">${escapeHtml(m.adminReply || '')}</textarea>
+              <div class="gb-admin-reply-btns">
+                <button type="button" class="gb-reply-save-btn" data-reply-save="${escapeHtml(m.id)}">✅ 发布回复</button>
+                <button type="button" class="gb-reply-cancel-btn" data-reply-cancel="1">取消</button>
               </div>
-              <div class="gb-reply-body">${formatTextWithBreaks(m.adminReply)}</div>
             </div>
           `;
-        } else if (!isAdmin) {
-          replyBlock = `<div class="gb-wait-tip">⏳ 已收悉，等待管理员核实回复（游客之间不可互相回复）</div>`;
-        }
-
-        // 仅管理员登录态才渲染回复/编辑回复交互入口，游客端完全不生成任何互评按钮
-        let adminActionHtml = '';
-        if (isAdmin) {
-          const isEditing = activeReplyId === m.id;
-          if (isEditing) {
-            adminActionHtml = `
-              <div class="gb-admin-reply-form">
-                <textarea class="gb-reply-textarea" data-reply-input="${escapeHtml(m.id)}" rows="2" maxlength="800" placeholder="输入管理员官方回答…">${escapeHtml(m.adminReply || '')}</textarea>
-                <div class="gb-admin-reply-btns">
-                  <button type="button" class="gb-reply-save-btn" data-reply-save="${escapeHtml(m.id)}">✅ 发布官方回复</button>
-                  <button type="button" class="gb-reply-cancel-btn" data-reply-cancel="1">取消</button>
-                </div>
-              </div>
-            `;
-          } else {
-            adminActionHtml = `
-              <div class="gb-admin-actions">
-                <button type="button" class="gb-open-reply-btn" data-open-reply="${escapeHtml(m.id)}">
-                  ${m.adminReply ? '✏️ 修改管理员回复' : '✍️ 管理员回复'}
-                </button>
-              </div>
-            `;
-          }
-        }
-
-        return `
-          <article class="gb-item" data-id="${escapeHtml(m.id)}">
-            <div class="gb-item-head">
-              <div class="gb-author-row">
-                <span class="gb-author-avatar">${escapeHtml((m.name || '客').slice(0, 1))}</span>
-                <strong class="gb-author-name">${escapeHtml(m.name)}</strong>
-                ${contactChip}
-              </div>
-              <div class="gb-item-meta">
-                <span class="gb-time">${escapeHtml(m.createdAt || '')}</span>
-                ${deleteBtn}
-              </div>
+        } else {
+          adminActionHtml = `
+            <div class="gb-admin-actions">
+              <button type="button" class="gb-open-reply-btn" data-open-reply="${escapeHtml(m.id)}">
+                ${m.adminReply ? '✏️ 修改回复' : '✍️ 管理员回复'}
+              </button>
             </div>
-            <div class="gb-item-content">${formatTextWithBreaks(m.content)}</div>
-            ${replyBlock}
-            ${adminActionHtml}
-          </article>
-        `;
-      })
-      .join('');
+          `;
+        }
+      }
+
+      return `
+        <article class="gb-item ${m.hidden ? 'is-hidden' : ''}" data-id="${escapeHtml(m.id)}">
+          <div class="gb-item-head">
+            <div class="gb-author-row">
+              <span class="gb-author-avatar">${escapeHtml((m.name || '客').slice(0, 1))}</span>
+              <strong class="gb-author-name">${escapeHtml(m.name)}</strong>
+              ${hiddenTag}
+            </div>
+            <div class="gb-item-meta">
+              <span class="gb-time">${escapeHtml(m.createdAt || '')}</span>
+              ${adminTopBtns}
+            </div>
+          </div>
+          <div class="gb-item-content">${formatTextWithBreaks(m.content)}</div>
+          ${replyBlock}
+          ${adminActionHtml}
+        </article>
+      `;
+    }).join('');
   }
 
-  async function loadMessages(silent = false) {
-    try {
-      const res = await fetch('/api/guestbook', { headers: authHeaders() });
-      const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || '加载失败');
-      isAdmin = Boolean(data.isAdmin);
-      if (data.adminContact && data.adminContact.email) {
-        adminContact = data.adminContact;
+  function renderAdminUgcLists() {
+    updateBadgeCount();
+    if (adminHomesList) {
+      if (!adminUgc.homes.length) {
+        adminHomesList.innerHTML = `<div class="gb-empty">还没有老街坊标注「我家」。</div>`;
+      } else {
+        adminHomesList.innerHTML = adminUgc.homes.map((h) => {
+          const av = getAvatarMeta(h.avatar);
+          const hiddenTag = h.hidden ? `<span class="gb-hidden-pill">已屏蔽</span>` : '';
+          return `
+            <article class="gb-item ${h.hidden ? 'is-hidden' : ''}">
+              <div class="gb-item-head">
+                <div class="gb-author-row">
+                  <span class="gb-author-avatar" style="background:${av.bg}">${av.emoji}</span>
+                  <strong class="gb-author-name">${escapeHtml(h.name)}</strong>
+                  ${h.address ? `<span class="gb-contact-chip">${escapeHtml(h.address)}</span>` : ''}
+                  ${hiddenTag}
+                </div>
+                <div class="gb-item-meta">
+                  <span class="gb-time">${escapeHtml(h.createdAt || '')}</span>
+                  <button type="button" class="gb-loc-btn" data-locate-u="${h.u}" data-locate-v="${h.v}">定位</button>
+                  <button type="button" class="gb-hide-btn ${h.hidden ? 'is-restore' : ''}" data-ugc-hide="home:${escapeHtml(h.id)}">${h.hidden ? '恢复' : '屏蔽'}</button>
+                  <button type="button" class="gb-del-btn" data-ugc-del="home:${escapeHtml(h.id)}">删除</button>
+                </div>
+              </div>
+              <div class="gb-item-content">${h.story ? formatTextWithBreaks(h.story) : '<span style="color:#8a8072;">（未填文字故事）</span>'}</div>
+            </article>
+          `;
+        }).join('');
       }
-      mailStatus = data.mailStatus || null;
+    }
+
+    if (adminPropsList) {
+      if (!adminUgc.props.length) {
+        adminPropsList.innerHTML = `<div class="gb-empty">还没有老街坊添置小物件。</div>`;
+      } else {
+        adminPropsList.innerHTML = adminUgc.props.map((p) => {
+          const meta = getUgcPropMeta(p.propType);
+          const hiddenTag = p.hidden ? `<span class="gb-hidden-pill">已屏蔽</span>` : '';
+          return `
+            <article class="gb-item ${p.hidden ? 'is-hidden' : ''}">
+              <div class="gb-item-head">
+                <div class="gb-author-row">
+                  <span class="gb-author-avatar" style="background:#e8f5ee">${meta.icon}</span>
+                  <strong class="gb-author-name">${meta.label}</strong>
+                  <span class="gb-contact-chip">by ${escapeHtml(p.author || '热心老街坊')}</span>
+                  ${hiddenTag}
+                </div>
+                <div class="gb-item-meta">
+                  <span class="gb-time">${escapeHtml(p.createdAt || '')}</span>
+                  <button type="button" class="gb-loc-btn" data-locate-u="${p.u}" data-locate-v="${p.v}">定位</button>
+                  <button type="button" class="gb-hide-btn ${p.hidden ? 'is-restore' : ''}" data-ugc-hide="prop:${escapeHtml(p.id)}">${p.hidden ? '恢复' : '屏蔽'}</button>
+                  <button type="button" class="gb-del-btn" data-ugc-del="prop:${escapeHtml(p.id)}">删除</button>
+                </div>
+              </div>
+              ${p.note ? `<div class="gb-item-content">${formatTextWithBreaks(p.note)}</div>` : ''}
+            </article>
+          `;
+        }).join('');
+      }
+    }
+  }
+
+  async function loadAll(silent = false) {
+    try {
+      const [gbRes, ugcRes] = await Promise.all([
+        fetch('/api/guestbook', { headers: authHeaders(), cache: 'no-store' }),
+        fetch('/api/ugc', { headers: authHeaders(), cache: 'no-store' })
+      ]);
+      const gbData = await gbRes.json();
+      if (!gbRes.ok || !gbData.ok) throw new Error(gbData.error || '加载失败');
+      isAdmin = Boolean(gbData.isAdmin);
       if (!isAdmin && adminToken) {
         adminToken = '';
         sessionStorage.removeItem(ADMIN_TOKEN_KEY);
       }
-      messages = Array.isArray(data.messages) ? data.messages : [];
+      messages = Array.isArray(gbData.messages) ? gbData.messages : [];
+
+      if (ugcRes.ok) {
+        const ugcData = await ugcRes.json();
+        if (ugcData && ugcData.ok) {
+          adminUgc = {
+            homes: Array.isArray(ugcData.homes) ? ugcData.homes : [],
+            props: Array.isArray(ugcData.props) ? ugcData.props : []
+          };
+        }
+      }
+
       updateAdminUI();
       renderList();
+      if (isAdmin) renderAdminUgcLists();
     } catch (err) {
-      if (!silent && showToast) {
-        showToast(`留言板加载失败：${err.message}`);
-      }
+      if (!silent && showToast) showToast(`留言板加载失败：${err.message}`);
     }
   }
 
   async function submitMessage(e) {
     e.preventDefault();
     if (isSubmitting) return;
-
     const name = nameInput.value.trim();
-    const contact = contactInput.value.trim();
     const content = contentInput.value.trim();
-
-    if (!name) {
-      showToast('请先填写您的姓名或称呼');
-      nameInput.focus();
-      return;
-    }
-    if (contact.length < 3) {
-      showToast('请填写有效的联系方式（手机号/微信号等，仅管理员可见）');
-      contactInput.focus();
-      return;
-    }
-    if (content.length < 2) {
-      showToast('请至少输入 2 个字的留言内容');
-      contentInput.focus();
-      return;
-    }
+    if (!name) { showToast('请填写你的名字或称呼'); nameInput.focus(); return; }
+    if (content.length < 2) { showToast('请至少写 2 个字'); contentInput.focus(); return; }
 
     isSubmitting = true;
     submitBtn.disabled = true;
     submitBtn.textContent = '提交中…';
-
     try {
       const res = await fetch('/api/guestbook', {
         method: 'POST',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ name, contact, content })
+        body: JSON.stringify({ name, content })
       });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || '提交失败');
-
       messages.unshift(data.message);
       nameInput.value = '';
-      contactInput.value = '';
       contentInput.value = '';
       renderList();
-      showToast(
-        data.emailQueued
-          ? `留言提交成功！已自动邮件通知管理员 ${adminContact.name}`
-          : '留言提交成功！管理员核实后将为您回复（也可点上方直接发邮件）'
-      );
+      showToast('留言成功！管理员看到后会为您回复');
     } catch (err) {
       showToast(`提交失败：${err.message}`);
     } finally {
       isSubmitting = false;
       submitBtn.disabled = false;
-      submitBtn.textContent = '📮 提交留言';
+      submitBtn.textContent = '📮 发留言';
     }
   }
 
   async function handleAdminLogin() {
     const password = adminPwdInput.value.trim();
-    if (!password) {
-      showToast('请输入管理员口令');
-      adminPwdInput.focus();
-      return;
-    }
+    if (!password) { showToast('请输入管理员口令'); adminPwdInput.focus(); return; }
     btnAdminLoginSubmit.disabled = true;
     try {
       const res = await fetch('/api/guestbook/admin/login', {
@@ -300,10 +330,11 @@ export function createGuestbookController({ showToast }) {
       adminToken = data.token;
       sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
       adminPwdInput.value = '';
-      await loadMessages(true);
-      showToast('管理员登录成功！现可查看联系方式并回复留言');
+      await loadAll(true);
+      if (onAdminDataChanged) onAdminDataChanged();
+      showToast('管理员登录成功！现可回复、屏蔽或删除留言、家庭标注与小物件');
     } catch (err) {
-      showToast(err.message || '管理员验证失败');
+      showToast(err.message || '口令验证失败');
       adminPwdInput.select();
     } finally {
       btnAdminLoginSubmit.disabled = false;
@@ -311,28 +342,19 @@ export function createGuestbookController({ showToast }) {
   }
 
   async function handleAdminLogout() {
-    try {
-      await fetch('/api/guestbook/admin/logout', {
-        method: 'POST',
-        headers: authHeaders()
-      });
-    } catch {
-      // 忽略网络错误，直接清理本地会话
-    }
+    try { await fetch('/api/guestbook/admin/logout', { method: 'POST', headers: authHeaders() }); } catch {}
     adminToken = '';
     isAdmin = false;
     activeReplyId = null;
     sessionStorage.removeItem(ADMIN_TOKEN_KEY);
-    await loadMessages(true);
+    await loadAll(true);
+    if (onAdminDataChanged) onAdminDataChanged();
     showToast('已退出管理员模式');
   }
 
   async function submitAdminReply(id, replyText) {
     const reply = String(replyText || '').trim();
-    if (!reply) {
-      showToast('请先输入管理员回复内容');
-      return;
-    }
+    if (!reply) { showToast('请输入回复内容'); return; }
     try {
       const res = await fetch(`/api/guestbook/${encodeURIComponent(id)}/reply`, {
         method: 'POST',
@@ -341,7 +363,6 @@ export function createGuestbookController({ showToast }) {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || '回复失败');
-
       const idx = messages.findIndex((m) => m.id === id);
       if (idx >= 0) messages[idx] = data.message;
       activeReplyId = null;
@@ -352,8 +373,26 @@ export function createGuestbookController({ showToast }) {
     }
   }
 
+  async function toggleHideMessage(id) {
+    try {
+      const res = await fetch(`/api/guestbook/${encodeURIComponent(id)}/hide`, {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || '操作失败');
+      const idx = messages.findIndex((m) => m.id === id);
+      if (idx >= 0) messages[idx] = data.message;
+      renderList();
+      showToast(data.message.hidden ? '已屏蔽该留言（游客不可见，后台保留可恢复）' : '已恢复显示该留言');
+    } catch (err) {
+      showToast(`操作失败：${err.message}`);
+    }
+  }
+
   async function deleteMessage(id) {
-    if (!window.confirm('确认删除这条留言吗？删除后无法恢复。')) return;
+    if (!window.confirm('确认彻底删除这条留言吗？')) return;
     try {
       const res = await fetch(`/api/guestbook/${encodeURIComponent(id)}`, {
         method: 'DELETE',
@@ -362,9 +401,47 @@ export function createGuestbookController({ showToast }) {
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || '删除失败');
       messages = messages.filter((m) => m.id !== id);
-      if (activeReplyId === id) activeReplyId = null;
       renderList();
-      showToast('已删除该条留言');
+      showToast('已彻底删除该留言');
+    } catch (err) {
+      showToast(`删除失败：${err.message}`);
+    }
+  }
+
+  async function toggleHideUgc(kind, id) {
+    try {
+      const res = await fetch(`/api/ugc/${kind}/${encodeURIComponent(id)}/hide`, {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || '操作失败');
+      const list = kind === 'home' ? adminUgc.homes : adminUgc.props;
+      const idx = list.findIndex((x) => x.id === id);
+      if (idx >= 0) list[idx] = data.item;
+      renderAdminUgcLists();
+      if (onAdminDataChanged) onAdminDataChanged();
+      showToast(data.item.hidden ? '已屏蔽该项（前台已隐藏，随时可恢复）' : '已恢复前台显示');
+    } catch (err) {
+      showToast(`操作失败：${err.message}`);
+    }
+  }
+
+  async function deleteUgc(kind, id) {
+    if (!window.confirm('确认彻底删除这条记录吗？删除后无法恢复。')) return;
+    try {
+      const res = await fetch(`/api/ugc/${kind}/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: authHeaders()
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || '删除失败');
+      if (kind === 'home') adminUgc.homes = adminUgc.homes.filter((x) => x.id !== id);
+      else adminUgc.props = adminUgc.props.filter((x) => x.id !== id);
+      renderAdminUgcLists();
+      if (onAdminDataChanged) onAdminDataChanged();
+      showToast('已彻底删除');
     } catch (err) {
       showToast(`删除失败：${err.message}`);
     }
@@ -373,7 +450,7 @@ export function createGuestbookController({ showToast }) {
   function open() {
     if (!overlay) return;
     overlay.classList.add('open');
-    loadMessages(false);
+    loadAll(false);
   }
 
   function close() {
@@ -386,18 +463,13 @@ export function createGuestbookController({ showToast }) {
   // 事件绑定
   if (triggerBtn) triggerBtn.onclick = open;
   if (closeBtn) closeBtn.onclick = close;
-  if (overlay) {
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) close();
-    });
-  }
+  if (overlay) overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && overlay && overlay.classList.contains('open')) {
-      close();
-    }
+    if (e.key === 'Escape' && overlay && overlay.classList.contains('open')) close();
   });
 
   if (formEl) formEl.addEventListener('submit', submitMessage);
+  adminTabBtns.forEach((b) => { b.onclick = () => switchAdminTab(b.dataset.adminTab); });
 
   if (btnToggleAdminLogin && adminLoginBar) {
     btnToggleAdminLogin.onclick = () => {
@@ -406,68 +478,16 @@ export function createGuestbookController({ showToast }) {
       if (!shown && adminPwdInput) adminPwdInput.focus();
     };
   }
-  if (btnAdminLoginCancel && adminLoginBar) {
-    btnAdminLoginCancel.onclick = () => { adminLoginBar.style.display = 'none'; };
-  }
+  if (btnAdminLoginCancel && adminLoginBar) btnAdminLoginCancel.onclick = () => { adminLoginBar.style.display = 'none'; };
   if (btnAdminLoginSubmit) btnAdminLoginSubmit.onclick = handleAdminLogin;
   if (adminPwdInput) {
     adminPwdInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        handleAdminLogin();
-      }
+      if (e.key === 'Enter') { e.preventDefault(); handleAdminLogin(); }
     });
   }
   if (btnAdminLogout) btnAdminLogout.onclick = handleAdminLogout;
 
-  // 一键复制站长邮箱
-  if (btnCopyAdminEmail) {
-    btnCopyAdminEmail.onclick = async () => {
-      const email = adminContact.email || 'qiang.pan@cadcamcae.cn';
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(email);
-        } else {
-          const inp = document.createElement('input');
-          inp.value = email;
-          document.body.appendChild(inp);
-          inp.select();
-          document.execCommand('copy');
-          document.body.removeChild(inp);
-        }
-        showToast(`已复制管理员邮箱：${email}`);
-      } catch {
-        showToast(`管理员邮箱：${email}`);
-      }
-    };
-  }
-
-  // 管理员测试自动发信接口
-  if (btnTestSmtpEmail) {
-    btnTestSmtpEmail.onclick = async () => {
-      btnTestSmtpEmail.disabled = true;
-      btnTestSmtpEmail.textContent = '发送中…';
-      try {
-        const res = await fetch('/api/guestbook/admin/test-email', {
-          method: 'POST',
-          headers: authHeaders()
-        });
-        const data = await res.json();
-        if (res.ok && data.ok) {
-          showToast(`✅ 测试邮件已成功发往 ${data.to}！`);
-        } else {
-          showToast(data.error || '请先配置 smtp.local.json 发件箱授权码');
-        }
-      } catch (err) {
-        showToast(`测试发信失败：${err.message}`);
-      } finally {
-        btnTestSmtpEmail.disabled = false;
-        btnTestSmtpEmail.textContent = '📨 测试发信';
-      }
-    };
-  }
-
-  // 事件委托处理管理员回复/删除按钮
+  // 留言列表操作委托
   if (listWrap) {
     listWrap.addEventListener('click', (e) => {
       const openReplyBtn = e.target.closest('[data-open-reply]');
@@ -478,14 +498,7 @@ export function createGuestbookController({ showToast }) {
         if (ta) ta.focus();
         return;
       }
-
-      const cancelBtn = e.target.closest('[data-reply-cancel]');
-      if (cancelBtn) {
-        activeReplyId = null;
-        renderList();
-        return;
-      }
-
+      if (e.target.closest('[data-reply-cancel]')) { activeReplyId = null; renderList(); return; }
       const saveBtn = e.target.closest('[data-reply-save]');
       if (saveBtn && isAdmin) {
         const id = saveBtn.getAttribute('data-reply-save');
@@ -493,17 +506,39 @@ export function createGuestbookController({ showToast }) {
         submitAdminReply(id, ta ? ta.value : '');
         return;
       }
-
+      const hideBtn = e.target.closest('[data-hide-msg]');
+      if (hideBtn && isAdmin) { toggleHideMessage(hideBtn.getAttribute('data-hide-msg')); return; }
       const delBtn = e.target.closest('[data-del-id]');
-      if (delBtn && isAdmin) {
-        const id = delBtn.getAttribute('data-del-id');
-        deleteMessage(id);
-      }
+      if (delBtn && isAdmin) { deleteMessage(delBtn.getAttribute('data-del-id')); }
     });
   }
 
-  // 启动时静默预拉一次数量角标
-  loadMessages(true);
+  // 管理员家庭标注 / 小物件列表操作委托
+  [adminHomesList, adminPropsList].forEach((container) => {
+    if (!container) return;
+    container.addEventListener('click', (e) => {
+      const locBtn = e.target.closest('[data-locate-u]');
+      if (locBtn && onLocateUV) {
+        const u = Number(locBtn.getAttribute('data-locate-u'));
+        const v = Number(locBtn.getAttribute('data-locate-v'));
+        close();
+        onLocateUV(u, v);
+        return;
+      }
+      const hideBtn = e.target.closest('[data-ugc-hide]');
+      if (hideBtn && isAdmin) {
+        const [kind, id] = hideBtn.getAttribute('data-ugc-hide').split(':');
+        toggleHideUgc(kind, id);
+        return;
+      }
+      const delBtn = e.target.closest('[data-ugc-del]');
+      if (delBtn && isAdmin) {
+        const [kind, id] = delBtn.getAttribute('data-ugc-del').split(':');
+        deleteUgc(kind, id);
+      }
+    });
+  });
 
-  return { open, close, reload: () => loadMessages(true) };
+  loadAll(true);
+  return { open, close, reload: () => loadAll(true) };
 }

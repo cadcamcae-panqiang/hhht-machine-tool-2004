@@ -2,6 +2,7 @@
 node_modules/
 smtp.local.json
 data/guestbook.json
+data/ugc.json
 data/community_overrides.json
 *.log
 .DS_Store

@@ -1,22 +1,8 @@
 /**
- * Cloudflare Pages Functions —— 老厂记忆留言板云端 API
- * 路由覆盖：
- *   GET    /api/guestbook
- *   POST   /api/guestbook
- *   POST   /api/guestbook/admin/login
- *   POST   /api/guestbook/admin/logout
- *   POST   /api/guestbook/admin/test-email
- *   POST   /api/guestbook/:id/reply
- *   DELETE /api/guestbook/:id
- *
- * Cloudflare Pages 后台配置：
- * - KV 命名空间绑定：变量名 GUESTBOOK_KV（用于永久保存留言与管理员回复）
- * - 环境变量（可选）：
- *     ADMIN_PASSWORD  管理员登录口令（默认 hhht2004）
- *     ADMIN_EMAIL     接收新留言通知的邮箱（默认 qiang.pan@cadcamcae.cn）
- *     ADMIN_NAME      管理员称呼（默认 潘强）
- *     RESEND_API_KEY  Resend 免费邮件 API Key（配置后每条新留言自动发邮件给潘强）
- *     RESEND_FROM     发件人地址（默认 呼和浩特机床附件厂3D记忆大院 <onboarding@resend.dev>）
+ * Cloudflare Pages Functions —— 极简记忆留言板云端 API
+ * - 游客只需填「姓名 + 留言内容」即可提交（去掉联系方式与发邮件）
+ * - 游客之间不可互评，仅管理员可官方回复
+ * - 管理员支持：回复 / 修改回复 / 屏蔽(隐藏但保留) / 取消屏蔽 / 彻底删除
  */
 
 const KV_KEY = 'guestbook:messages:v1';
@@ -26,13 +12,13 @@ const INITIAL_WELCOME = [
   {
     id: 'gb_welcome_1',
     name: '老厂子弟 · 示例',
-    contact: '仅管理员可见示例',
     content:
-      '看到红砖平房小院、子弟小学的“团结紧张严肃活泼”校训，还有大礼堂门口的《少林寺》海报，一下子想起小时候在院子里踢球、买冰棍的日子！欢迎老街坊们补充更多当年记忆。',
+      '看到红砖平房小院、子弟小学的“团结紧张严肃活泼”校训，还有大礼堂门口的《少林寺》海报，一下子想起小时候在院子里踢球、买冰棍的日子！欢迎老街坊们来标注自己的家、种棵白杨树。',
     createdAt: '2026-12-18 18:00',
     adminReply:
-      '感谢老街坊来大院串门！如果您家里还留着老照片、或者发现哪排房子/车间名称需要校对，欢迎在这里留下联系方式和线索，我们会逐一核实补充进 3D 社区里。',
-    repliedAt: '2026-12-18 18:05'
+      '欢迎老街坊回家看看！点左上角「🏡 标注我家 / 添物件」就能给自己当年住过的房子挂上卡通头像门牌，或者在院子里摆张石桌、种棵树。',
+    repliedAt: '2026-12-18 18:05',
+    hidden: false
   }
 ];
 
@@ -47,21 +33,9 @@ function jsonResponse(payload, status = 200) {
 }
 
 function formatNowBeijing() {
-  // 统一格式化为北京时间 YYYY-MM-DD HH:mm
   const now = new Date(Date.now() + 8 * 3600 * 1000);
   const pad = (n) => String(n).padStart(2, '0');
   return `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}-${pad(now.getUTCDate())} ${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}`;
-}
-
-function getEnvConfig(env) {
-  return {
-    adminPassword: String((env && env.ADMIN_PASSWORD) || 'hhht2004'),
-    adminEmail: String((env && env.ADMIN_EMAIL) || 'qiang.pan@cadcamcae.cn').trim(),
-    adminName: String((env && env.ADMIN_NAME) || '潘强').trim(),
-    resendApiKey: String((env && env.RESEND_API_KEY) || '').trim(),
-    resendFrom: String((env && env.RESEND_FROM) || '呼和浩特机床附件厂3D大院 <onboarding@resend.dev>').trim(),
-    kv: env && env.GUESTBOOK_KV ? env.GUESTBOOK_KV : null
-  };
 }
 
 function toBase64Url(bytes) {
@@ -123,11 +97,10 @@ function sanitizeMessage(msg, isAdmin) {
     content: msg.content,
     createdAt: msg.createdAt,
     adminReply: msg.adminReply || '',
-    repliedAt: msg.repliedAt || null,
-    hasContact: Boolean(msg.contact)
+    repliedAt: msg.repliedAt || null
   };
   if (isAdmin) {
-    base.contact = msg.contact || '';
+    base.hidden = Boolean(msg.hidden);
   }
   return base;
 }
@@ -148,139 +121,62 @@ async function loadMessages(kv) {
 }
 
 async function saveMessages(kv, list) {
-  if (!kv) throw new Error('云端尚未绑定 GUESTBOOK_KV 存储空间，请在 Cloudflare Pages 后台绑定 KV');
+  if (!kv) throw new Error('云端尚未绑定 GUESTBOOK_KV 存储空间');
   await kv.put(KV_KEY, JSON.stringify(list));
-}
-
-async function sendResendEmail(cfg, { subject, text }) {
-  if (!cfg.resendApiKey) {
-    return {
-      ok: false,
-      skipped: true,
-      reason: '尚未在 Cloudflare Pages 环境变量中配置 RESEND_API_KEY（配置后即可自动发邮件至 ' + cfg.adminEmail + '）'
-    };
-  }
-  try {
-    const resp = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${cfg.resendApiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        from: cfg.resendFrom,
-        to: [cfg.adminEmail],
-        subject,
-        text
-      })
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
-      return { ok: false, skipped: false, reason: data.message || `发信接口返回 ${resp.status}` };
-    }
-    return { ok: true, to: cfg.adminEmail, id: data.id || '' };
-  } catch (err) {
-    return { ok: false, skipped: false, reason: err.message || '网络发信异常' };
-  }
 }
 
 export async function onRequest(context) {
   const { request, env, params } = context;
   const method = request.method.toUpperCase();
-  const cfg = getEnvConfig(env);
+  const adminPassword = String((env && env.ADMIN_PASSWORD) || 'hhht2004');
+  const kv = env && env.GUESTBOOK_KV ? env.GUESTBOOK_KV : null;
 
-  // 解析 /api/guestbook 之后的子路径段
   const rawPath = params && params.path ? params.path : [];
   const segs = Array.isArray(rawPath) ? rawPath.filter(Boolean) : (rawPath ? [rawPath] : []);
 
-  // 1) GET /api/guestbook
+  // 1) GET /api/guestbook（游客仅看到未被屏蔽的留言；管理员可看到全部含已屏蔽标记）
   if (method === 'GET' && segs.length === 0) {
-    const isAdmin = await verifyAdminRequest(request, cfg.adminPassword);
-    const list = await loadMessages(cfg.kv);
-    const payload = {
+    const isAdmin = await verifyAdminRequest(request, adminPassword);
+    const list = await loadMessages(kv);
+    const visibleList = isAdmin ? list : list.filter((m) => !m.hidden);
+    return jsonResponse({
       ok: true,
       isAdmin,
-      adminContact: {
-        name: cfg.adminName,
-        email: cfg.adminEmail
-      },
-      messages: list.map((m) => sanitizeMessage(m, isAdmin))
-    };
-    if (isAdmin) {
-      payload.mailStatus = {
-        enabled: Boolean(cfg.resendApiKey),
-        kvBound: Boolean(cfg.kv),
-        toEmail: cfg.adminEmail
-      };
-    }
-    return jsonResponse(payload, 200);
+      messages: visibleList.map((m) => sanitizeMessage(m, isAdmin))
+    }, 200);
   }
 
-  // 2) POST /api/guestbook（游客提交留言）
+  // 2) POST /api/guestbook（极简提交：只需姓名 + 几句话）
   if (method === 'POST' && segs.length === 0) {
     try {
       const body = await request.json();
       const name = String(body.name || '').trim();
-      const contact = String(body.contact || '').trim();
       const content = String(body.content || '').trim();
 
-      if (name.length < 1 || name.length > 30) {
-        return jsonResponse({ ok: false, error: '请填写姓名（1~30字）' }, 400);
+      if (name.length < 1 || name.length > 24) {
+        return jsonResponse({ ok: false, error: '请填写您的称呼（1~24字）' }, 400);
       }
-      if (contact.length < 3 || contact.length > 60) {
-        return jsonResponse({ ok: false, error: '请填写有效的联系方式（手机号/微信号/邮箱，3~60字）' }, 400);
-      }
-      if (content.length < 2 || content.length > 800) {
-        return jsonResponse({ ok: false, error: '请填写留言内容（2~800字）' }, 400);
+      if (content.length < 2 || content.length > 500) {
+        return jsonResponse({ ok: false, error: '请写几句留言（2~500字）' }, 400);
       }
 
       const rand = toBase64Url(crypto.getRandomValues(new Uint8Array(4)));
       const item = {
         id: `gb_${Date.now()}_${rand}`,
         name,
-        contact,
         content,
         createdAt: formatNowBeijing(),
         adminReply: '',
-        repliedAt: null
+        repliedAt: null,
+        hidden: false
       };
 
-      const list = await loadMessages(cfg.kv);
+      const list = await loadMessages(kv);
       list.unshift(item);
-      await saveMessages(cfg.kv, list);
+      await saveMessages(kv, list);
 
-      // 异步发送邮件通知给潘强
-      if (cfg.resendApiKey) {
-        const emailJob = sendResendEmail(cfg, {
-          subject: `【老厂3D大院新留言】${item.name} 发来一条留言`,
-          text: [
-            `${cfg.adminName} 您好：`,
-            '',
-            '「呼和浩特机床附件厂 · 记忆微缩 3D 社区」收到一条新留言：',
-            '',
-            `• 留言姓名：${item.name}`,
-            `• 联系方式：${item.contact}`,
-            `• 提交时间：${item.createdAt}`,
-            `• 留言内容：`,
-            item.content,
-            '',
-            '请打开 3D 社区右上角「💬 记忆留言板」→「🔑 管理员登录」进行官方回复。'
-          ].join('\n')
-        });
-        if (typeof context.waitUntil === 'function') {
-          context.waitUntil(emailJob);
-        }
-      }
-
-      const isAdmin = await verifyAdminRequest(request, cfg.adminPassword);
-      return jsonResponse(
-        {
-          ok: true,
-          emailQueued: Boolean(cfg.resendApiKey),
-          message: sanitizeMessage(item, isAdmin)
-        },
-        201
-      );
+      const isAdmin = await verifyAdminRequest(request, adminPassword);
+      return jsonResponse({ ok: true, message: sanitizeMessage(item, isAdmin) }, 201);
     } catch (err) {
       return jsonResponse({ ok: false, error: err.message || '提交失败' }, 400);
     }
@@ -290,11 +186,10 @@ export async function onRequest(context) {
   if (method === 'POST' && segs.length === 2 && segs[0] === 'admin' && segs[1] === 'login') {
     try {
       const body = await request.json();
-      const pwd = String(body.password || '');
-      if (pwd !== cfg.adminPassword) {
+      if (String(body.password || '') !== adminPassword) {
         return jsonResponse({ ok: false, error: '管理员口令错误' }, 401);
       }
-      const token = await createAdminToken(cfg.adminPassword);
+      const token = await createAdminToken(adminPassword);
       return jsonResponse({ ok: true, token }, 200);
     } catch {
       return jsonResponse({ ok: false, error: '登录请求无效' }, 400);
@@ -306,57 +201,57 @@ export async function onRequest(context) {
     return jsonResponse({ ok: true }, 200);
   }
 
-  // 5) POST /api/guestbook/admin/test-email
-  if (method === 'POST' && segs.length === 2 && segs[0] === 'admin' && segs[1] === 'test-email') {
-    const isAdmin = await verifyAdminRequest(request, cfg.adminPassword);
-    if (!isAdmin) {
-      return jsonResponse({ ok: false, error: '仅管理员可测试邮件发送' }, 401);
-    }
-    const res = await sendResendEmail(cfg, {
-      subject: '【测试邮件】呼和浩特机床附件厂 3D 记忆大院留言板已连通',
-      text: `${cfg.adminName} 您好：\n\n这是一封来自 Cloudflare Pages 云端留言板的自动测试邮件。今后有老街坊留言时，系统都会自动发到您的邮箱。`
-    });
-    if (res.ok) return jsonResponse({ ok: true, to: res.to }, 200);
-    return jsonResponse({ ok: false, skipped: Boolean(res.skipped), error: res.reason }, 400);
-  }
-
-  // 6) POST /api/guestbook/:id/reply（仅管理员可回复）
+  // 5) POST /api/guestbook/:id/reply（仅管理员回答）
   if (method === 'POST' && segs.length === 2 && segs[1] === 'reply') {
-    const isAdmin = await verifyAdminRequest(request, cfg.adminPassword);
-    if (!isAdmin) {
-      return jsonResponse({ ok: false, error: '仅管理员可回复留言，请先登录管理员账号' }, 401);
+    if (!(await verifyAdminRequest(request, adminPassword))) {
+      return jsonResponse({ ok: false, error: '仅管理员可回复留言' }, 401);
     }
     try {
-      const id = segs[0];
       const body = await request.json();
       const reply = String(body.reply || '').trim();
-      if (reply.length < 1 || reply.length > 800) {
-        return jsonResponse({ ok: false, error: '回复内容需为 1~800 字' }, 400);
+      if (reply.length < 1 || reply.length > 500) {
+        return jsonResponse({ ok: false, error: '回复内容需为 1~500 字' }, 400);
       }
-      const list = await loadMessages(cfg.kv);
-      const target = list.find((m) => m.id === id);
+      const list = await loadMessages(kv);
+      const target = list.find((m) => m.id === segs[0]);
       if (!target) return jsonResponse({ ok: false, error: '未找到对应留言' }, 404);
       target.adminReply = reply;
       target.repliedAt = formatNowBeijing();
-      await saveMessages(cfg.kv, list);
+      await saveMessages(kv, list);
       return jsonResponse({ ok: true, message: sanitizeMessage(target, true) }, 200);
     } catch (err) {
       return jsonResponse({ ok: false, error: err.message || '回复失败' }, 400);
     }
   }
 
-  // 7) DELETE /api/guestbook/:id（仅管理员可删除）
+  // 6) POST /api/guestbook/:id/hide（仅管理员屏蔽/恢复留言）
+  if (method === 'POST' && segs.length === 2 && segs[1] === 'hide') {
+    if (!(await verifyAdminRequest(request, adminPassword))) {
+      return jsonResponse({ ok: false, error: '仅管理员可屏蔽或恢复留言' }, 401);
+    }
+    try {
+      const body = await request.json().catch(() => ({}));
+      const list = await loadMessages(kv);
+      const target = list.find((m) => m.id === segs[0]);
+      if (!target) return jsonResponse({ ok: false, error: '未找到对应留言' }, 404);
+      target.hidden = typeof body.hidden === 'boolean' ? body.hidden : !target.hidden;
+      await saveMessages(kv, list);
+      return jsonResponse({ ok: true, message: sanitizeMessage(target, true) }, 200);
+    } catch (err) {
+      return jsonResponse({ ok: false, error: err.message || '操作失败' }, 400);
+    }
+  }
+
+  // 7) DELETE /api/guestbook/:id（仅管理员彻底删除）
   if (method === 'DELETE' && segs.length === 1) {
-    const isAdmin = await verifyAdminRequest(request, cfg.adminPassword);
-    if (!isAdmin) {
+    if (!(await verifyAdminRequest(request, adminPassword))) {
       return jsonResponse({ ok: false, error: '仅管理员可删除留言' }, 401);
     }
-    const id = segs[0];
-    const list = await loadMessages(cfg.kv);
-    const idx = list.findIndex((m) => m.id === id);
+    const list = await loadMessages(kv);
+    const idx = list.findIndex((m) => m.id === segs[0]);
     if (idx < 0) return jsonResponse({ ok: false, error: '未找到对应留言' }, 404);
     list.splice(idx, 1);
-    await saveMessages(cfg.kv, list);
+    await saveMessages(kv, list);
     return jsonResponse({ ok: true }, 200);
   }
 

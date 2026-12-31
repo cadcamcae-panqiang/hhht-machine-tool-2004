@@ -1938,6 +1938,386 @@ input[type="range"] {
 }
 
 /* =========================================================================
+   玩家共创面板（🏡 标注我家 + 🌱 添置小物件）、卡通头像门牌气泡 & 管理员三合一后台样式
+   ========================================================================= */
+.ugc-panel {
+  position: fixed;
+  top: 66px;
+  right: 16px;
+  z-index: 26;
+  width: 348px;
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  background: var(--panel);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 14px 15px;
+  transform: translateX(calc(100% + 140px));
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.25s;
+}
+
+.ugc-panel.open {
+  transform: translateX(0);
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.ugc-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 10px 0 11px;
+}
+
+.ugc-tab-btn {
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.65);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ugc-tab-btn.active {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: #fffaf0;
+}
+
+.ugc-pick-hint {
+  font-size: 11.5px;
+  line-height: 1.5;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #fff6e6;
+  border: 1px dashed rgba(194, 73, 52, 0.42);
+  color: #8c3b28;
+  margin-bottom: 10px;
+}
+
+.ugc-pick-hint.ready {
+  background: #ebf7f1;
+  border-color: rgba(36, 138, 109, 0.45);
+  color: #1c5e4a;
+}
+
+.ugc-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4b4338;
+  margin-bottom: 6px;
+}
+
+.avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.avatar-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 3px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  background: rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.avatar-chip:hover {
+  background: #fff;
+  border-color: rgba(194, 73, 52, 0.35);
+}
+
+.avatar-chip.active {
+  background: #fff8ee;
+  border-color: var(--brick);
+  box-shadow: 0 2px 8px rgba(194, 73, 52, 0.18);
+}
+
+.avatar-chip .av-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+}
+
+.avatar-chip .av-lbl {
+  font-size: 9.5px;
+  color: #5b5246;
+  white-space: nowrap;
+}
+
+.ugc-prop-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.ugc-prop-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(110, 96, 74, 0.2);
+  background: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+}
+
+.ugc-prop-chip.active {
+  background: #ebf7f1;
+  border-color: #248a6d;
+  color: #1b5c48;
+  font-weight: 700;
+}
+
+.ugc-prop-chip .up-ico {
+  font-size: 18px;
+}
+
+.ugc-prop-chip .up-lbl {
+  font-size: 10.5px;
+  color: #3c362e;
+}
+
+.ugc-foot-tip {
+  margin-top: 11px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(110, 96, 74, 0.24);
+  font-size: 11px;
+  line-height: 1.5;
+  color: #7c7163;
+}
+
+/* 3D 场景里的玩家卡通头像家庭门牌气泡 */
+.home-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 4px;
+  border-radius: 999px;
+  border: 1.5px solid #e09132;
+  background: rgba(255, 251, 240, 0.96);
+  color: #3a2a1a;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(130, 82, 24, 0.24);
+  z-index: 12;
+}
+
+.home-pin:hover {
+  background: #fff;
+  border-color: var(--brick);
+}
+
+.home-pin-av {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+/* 家庭/物件详情弹出卡片 */
+.ugc-detail-card {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  z-index: 28;
+  width: min(330px, calc(100vw - 24px));
+  background: var(--panel-solid);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 15px 16px;
+  box-shadow: 0 18px 40px rgba(34, 26, 18, 0.24);
+  transform: translateX(calc(100% + 140px));
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.22s ease, visibility 0.22s;
+}
+
+.ugc-detail-card.open {
+  transform: translateX(0);
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.ugc-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.ugc-detail-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(194, 73, 52, 0.25);
+}
+
+.ugc-detail-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.ugc-detail-titles h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.ugc-detail-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.ugc-detail-body {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #362f27;
+  margin: 0 0 8px;
+}
+
+.ugc-detail-meta {
+  font-size: 11px;
+  color: #8a8072;
+}
+
+/* 极简留言板与管理员三合一后台样式 */
+.gb-simple-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gb-admin-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 18px;
+  background: #edf6f1;
+  border-bottom: 1px solid rgba(36, 138, 109, 0.22);
+}
+
+.gb-admin-tab {
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(36, 138, 109, 0.26);
+  background: #fff;
+  color: #215140;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gb-admin-tab.active {
+  background: #248a6d;
+  border-color: #248a6d;
+  color: #fff;
+}
+
+.gb-view-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.gb-item.is-hidden {
+  opacity: 0.62;
+  background: #f3eee2;
+  border-style: dashed;
+}
+
+.gb-hidden-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f6dfd9;
+  color: #a63d2b;
+}
+
+.gb-hide-btn,
+.gb-loc-btn {
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(120, 98, 72, 0.3);
+  background: #fff;
+  color: #5b5246;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.gb-hide-btn.is-restore {
+  background: #e5f5ed;
+  border-color: rgba(36, 138, 109, 0.4);
+  color: #1c624d;
+  font-weight: 700;
+}
+
+.gb-loc-btn {
+  background: #eef4fb;
+  border-color: rgba(46, 110, 178, 0.35);
+  color: #245a92;
+}
+
+@media (max-width: 900px) {
+  .ugc-panel,
+  .ugc-detail-card {
+    width: calc(100vw - 20px);
+    right: 10px;
+    top: calc(54px + env(safe-area-inset-top));
+    max-height: calc(100dvh - 124px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .gb-simple-row > .gb-field {
+    flex: 1 1 100% !important;
+  }
+  .gb-simple-row > .gb-submit-btn {
+    width: 100%;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .ugc-panel,
+  .ugc-detail-card {
+    top: calc(46px + env(safe-area-inset-top));
+    right: calc(54px + env(safe-area-inset-right));
+    width: min(350px, calc(100vw - 72px));
+    max-height: calc(100dvh - 96px);
+  }
+}
+
+/* =========================================================================
    手机 / 触控端专属单手视角操控垫 & 漫步虚拟方向键
    ========================================================================= */
 .touch-pad {

@@ -15,6 +15,8 @@ import {
   buildCoalTrikePusher,
   buildStreetPedestrian,
   buildRoamerPerson,
+  buildUgcProp,
+  buildHomeMarker,
   uvToWorld,
   worldToUV
 } from './builders.js';
@@ -22,12 +24,11 @@ import {
   createPlaygroundTexture,
   createBasketballCourtTexture,
   createCoalYardTexture,
-  getRedBrickFenceTexture,
-  generateVintagePlaceholderPhoto
+  getRedBrickFenceTexture
 } from './textures.js';
-import { createEditorController } from './editor.js';
 import { createGuestbookController } from './guestbook.js';
 import { createNostalgiaAudioController } from './audio.js';
+import { createUgcController, getAvatarMeta } from './ugc.js';
 
 const STORAGE_KEY = 'hhht_machine_tool_2004_v29';
 
@@ -102,11 +103,10 @@ scene.add(sunLight);
 // =========================================================================
 let defaultData = null;
 let currentData = null;
-let currentMode = 'orbit'; // 'orbit' | 'walk' | 'edit'
+let currentMode = 'orbit'; // 'orbit' | 'walk' | 'ugc'
 let currentSeason = 'summer'; // 'summer' | 'dusk' | 'autumn' | 'winter'
 let satOpacity = 0.52;
 let showSatellite = false;
-let savedSatStateBeforeEdit = null;
 let showPins = true;
 let showBillboards = true;
 
@@ -116,9 +116,12 @@ let selectionHelper = null;
 // 场景分组容器
 const groundGroup = new THREE.Group();
 const dynamicGroup = new THREE.Group();
+const ugcGroup = new THREE.Group();
 const agentGroup = new THREE.Group();
 const smokeGroup = new THREE.Group();
-scene.add(groundGroup, dynamicGroup, agentGroup, smokeGroup);
+scene.add(groundGroup, dynamicGroup, ugcGroup, agentGroup, smokeGroup);
+const homePinItems = [];
+let latestUgcData = { homes: [], props: [] };
 
 let satelliteMesh = null;
 let baseGroundMesh = null;
@@ -3003,7 +3006,7 @@ const pinLayer = document.getElementById('pinLayer');
 const pinItems = [];
 
 function rebuildPinOverlay() {
-  pinLayer.innerHTML = '';
+  pinLayer.querySelectorAll('.memory-pin').forEach((el) => el.remove());
   pinItems.length = 0;
   if (!currentData) return;
 
@@ -3016,9 +3019,8 @@ function rebuildPinOverlay() {
     el.innerHTML = `<span class="pin-dot"></span><span class="pin-text">${labelText}</span>`;
     el.onclick = (e) => {
       e.stopPropagation();
-      if (currentMode === 'edit') {
-        selectBuilding(b.id);
-        editorCtrl.renderSelectedBuilding(b);
+      if (currentMode === 'ugc') {
+        ugcCtrl.handleMapPick({ u: b.u, v: b.v, y: (b.height || 4) + 0.5, buildingName: b.name });
       } else {
         openMemoryCard(b);
         flyToBuilding(b);
@@ -3034,6 +3036,54 @@ function rebuildPinOverlay() {
   });
 }
 
+function rebuildUgcScene(ugcData) {
+  latestUgcData = ugcData || { homes: [], props: [] };
+  while (ugcGroup.children.length) ugcGroup.remove(ugcGroup.children[0]);
+  homePinItems.forEach((hp) => {
+    if (hp.el && hp.el.parentNode) hp.el.parentNode.removeChild(hp.el);
+  });
+  homePinItems.length = 0;
+  if (!currentData) return;
+
+  const W = currentData.meta.worldSize || 600;
+
+  // 1) 渲染所有未被屏蔽的玩家小物件（树、草坪、垃圾桶、长椅、石桌、路灯、花坛、二八大杠）
+  (latestUgcData.props || []).forEach((p) => {
+    if (p.hidden) return;
+    const mesh = buildUgcProp(p, W, envRefs);
+    ugcGroup.add(mesh);
+  });
+
+  // 2) 渲染所有未被屏蔽的玩家「我家标注」（3D 轻标杆 + 卡通头像门牌悬浮气泡）
+  (latestUgcData.homes || []).forEach((h) => {
+    if (h.hidden) return;
+    const marker = buildHomeMarker(h, W);
+    ugcGroup.add(marker);
+
+    const av = getAvatarMeta(h.avatar);
+    const el = document.createElement('button');
+    el.className = 'home-pin';
+    const shortTitle = h.address ? `${h.name} · ${h.address}` : h.name;
+    el.innerHTML = `<span class="home-pin-av" style="background:${av.bg}">${av.emoji}</span><span>${shortTitle}</span>`;
+    el.onclick = (e) => {
+      e.stopPropagation();
+      ugcCtrl.openHomeDetail(h);
+      const { x, z } = uvToWorld(h.u, h.v, W);
+      flyTo([x + 28, 28, z + 34], [x, (h.y || 4) * 0.6, z]);
+    };
+    pinLayer.appendChild(el);
+    const { x, z } = uvToWorld(h.u, h.v, W);
+    homePinItems.push({
+      el,
+      pos: new THREE.Vector3(x, (Number(h.y) || 4.2) + 2.6, z),
+      item: h
+    });
+  });
+
+  applySeason(currentSeason, true);
+  updateStats();
+}
+
 function updatePinPositions() {
   const w = window.innerWidth;
   const h = window.innerHeight;
@@ -3041,7 +3091,7 @@ function updatePinPositions() {
 
   // 更新大院溜达小人头顶实时动态气泡（鸟瞰模式下始终清晰可见，点击即可跟拍）
   if (roamerState.pinEl && roamerState.mesh) {
-    if (currentMode !== 'orbit') {
+    if (currentMode !== 'orbit' && currentMode !== 'ugc') {
       roamerState.pinEl.style.display = 'none';
     } else {
       tmp.set(roamerState.pos.x, 4.4, roamerState.pos.z).project(camera);
@@ -3079,6 +3129,23 @@ function updatePinPositions() {
     } else {
       item.el.style.display = 'flex';
       item.el.style.transform = `translate(-50%, -100%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+    }
+  }
+
+  // 投影所有玩家的卡通头像家庭门牌气泡
+  for (const hp of homePinItems) {
+    tmp.copy(hp.pos).project(camera);
+    if (tmp.z > 1) {
+      hp.el.style.display = 'none';
+      continue;
+    }
+    const sx = (tmp.x * 0.5 + 0.5) * w;
+    const sy = (-tmp.y * 0.5 + 0.5) * h;
+    if (sx < -100 || sx > w + 100 || sy < -40 || sy > h + 40) {
+      hp.el.style.display = 'none';
+    } else {
+      hp.el.style.display = 'flex';
+      hp.el.style.transform = `translate(-50%, -100%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
     }
   }
 }
@@ -3187,11 +3254,7 @@ function openMemoryCard(building) {
 
 document.getElementById('closeMemoryBtn').onclick = () => {
   memoryModal.classList.remove('open');
-  if (currentMode !== 'edit') clearSelection();
-};
-
-document.getElementById('closeEditorBtn').onclick = () => {
-  setMode('orbit');
+  clearSelection();
 };
 
 window.addEventListener('keydown', (e) => {
@@ -3200,19 +3263,28 @@ window.addEventListener('keydown', (e) => {
     lightbox.classList.remove('open');
   } else if (memoryModal.classList.contains('open')) {
     memoryModal.classList.remove('open');
-  } else if (currentMode === 'edit') {
+  } else if (currentMode === 'ugc') {
     setMode('orbit');
   }
+  ugcCtrl.closeDetail();
 });
 
-document.getElementById('btnEditFromMemory').onclick = () => {
-  if (!currentMemoryBuilding) return;
-  const target = currentMemoryBuilding;
-  memoryModal.classList.remove('open');
-  setMode('edit');
-  selectBuilding(target.id);
-  editorCtrl.renderSelectedBuilding(target);
-};
+const btnMarkHomeHere = document.getElementById('btnMarkHomeHere');
+if (btnMarkHomeHere) {
+  btnMarkHomeHere.onclick = () => {
+    const target = currentMemoryBuilding;
+    memoryModal.classList.remove('open');
+    setMode('ugc');
+    if (target) {
+      ugcCtrl.handleMapPick({
+        u: target.u,
+        v: target.v,
+        y: (target.height || 4) + 0.5,
+        buildingName: target.name
+      });
+    }
+  };
+}
 
 // =========================================================================
 // 7. 选中高亮 & 射线点击交互
@@ -3365,48 +3437,68 @@ renderer.domElement.addEventListener('click', (e) => {
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
-  // 编辑模式下：先处理快速拆除（点建筑或树直接拆）或放置/移动地面点击
-  if (currentMode === 'edit') {
-    if (editorCtrl.isDemolishMode()) {
-      const dHits = raycaster.intersectObjects(dynamicGroup.children, true);
-      if (dHits.length > 0) {
-        let obj = dHits[0].object;
+  // 玩家「🏡 标注与装扮」模式下：点击建筑或地面即可标注我家 / 添置小物件
+  if (currentMode === 'ugc') {
+    const tab = ugcCtrl.getActiveTab();
+    if (tab === 'home') {
+      const bHits = raycaster.intersectObjects(dynamicGroup.children, true);
+      if (bHits.length > 0) {
+        let obj = bHits[0].object;
         while (obj && !obj.userData.kind) obj = obj.parent;
-        if (obj && editorCtrl.handleObjectDemolish(obj.userData.kind, obj.userData.id)) {
+        if (obj && obj.userData.kind === 'building') {
+          const b = obj.userData.item;
+          const pt = bHits[0].point;
+          const { u, v } = worldToUV(pt.x, pt.z, currentData.meta.worldSize);
+          selectBuilding(b.id);
+          ugcCtrl.handleMapPick({ u, v, y: (b.height || 4) + 0.4, buildingName: b.name });
           return;
         }
       }
-      return;
     }
     const gHits = raycaster.intersectObjects(groundGroup.children, true);
     if (gHits.length > 0) {
       const pt = gHits[0].point;
       const { u, v } = worldToUV(pt.x, pt.z, currentData.meta.worldSize);
-      if (editorCtrl.handleGroundClick(u, v)) return;
+      if (ugcCtrl.handleMapPick({ u, v, y: 0.4, buildingName: '' })) return;
+    }
+    return;
+  }
+
+  // 检查是否点击了玩家添加的小物件或家庭标杆
+  const uHits = raycaster.intersectObjects(ugcGroup.children, true);
+  if (uHits.length > 0) {
+    let obj = uHits[0].object;
+    while (obj && !obj.userData.kind) obj = obj.parent;
+    if (obj && obj.userData.kind === 'ugc_home') {
+      memoryModal.classList.remove('open');
+      ugcCtrl.openHomeDetail(obj.userData.item);
+      return;
+    }
+    if (obj && obj.userData.kind === 'ugc_prop') {
+      memoryModal.classList.remove('open');
+      ugcCtrl.openPropDetail(obj.userData.item);
+      return;
     }
   }
 
-  // 检查是否左键选取了某栋建筑或街角画框
+  // 检查是否左键选取了某栋建筑
   const bHits = raycaster.intersectObjects(dynamicGroup.children, true);
   if (bHits.length > 0) {
     let obj = bHits[0].object;
     while (obj && !obj.userData.kind) obj = obj.parent;
     if (obj && obj.userData.kind === 'building') {
       const b = obj.userData.item;
+      ugcCtrl.closeDetail();
       selectBuilding(b.id);
-      if (currentMode === 'edit') {
-        editorCtrl.renderSelectedBuilding(b);
-        return;
-      } else {
-        openMemoryCard(b);
-        return;
-      }
+      openMemoryCard(b);
+      return;
     }
   }
 
-  // 左键点空地时清除普通模式下的选中高亮
+  // 左键点空地时清除普通模式下的选中高亮与详情卡
   if (currentMode === 'orbit') {
     clearSelection();
+    ugcCtrl.closeDetail();
   }
 
   // 漫步模式下点击地面：卡通小人自动走过去！
@@ -3437,26 +3529,21 @@ function setMode(mode) {
     b.classList.toggle('active', b.dataset.mode === mode);
   });
 
-  editorCtrl.show(mode === 'edit');
+  ugcCtrl.show(mode === 'ugc');
   walkHint.style.display = mode === 'walk' ? 'flex' : 'none';
 
   if (mode === 'walk') {
-    if (savedSatStateBeforeEdit !== null) {
-      showSatellite = savedSatStateBeforeEdit.show;
-      setSatOpacity(savedSatStateBeforeEdit.opacity, true);
-      savedSatStateBeforeEdit = null;
-    }
     controls.enabled = false;
     memoryModal.classList.remove('open');
+    ugcCtrl.closeDetail();
     clearSelection();
     if (walker.mesh) {
       walker.mesh.visible = !walker.firstPerson;
       walker.mesh.position.copy(walker.pos);
     }
-    showToast('已进入大院漫步！WASD行走，拖拽转视角，滚轮或底部按钮缩放视野');
+    showToast('已进入大院漫步！WASD或方向键行走，拖拽转视角，滚轮或双指缩放');
   } else {
     controls.enabled = true;
-    // 退出漫步时恢复当前屏幕方向的自然 FOV
     const baseFov = window.innerWidth / Math.max(1, window.innerHeight) < 0.85 ? 52 : 42;
     if (Math.abs(camera.fov - baseFov) > 0.1) {
       camera.fov = baseFov;
@@ -3464,25 +3551,11 @@ function setMode(mode) {
     }
     walker.targetPoint = null;
     if (walker.mesh) walker.mesh.visible = false;
-    if (mode === 'edit') {
+    if (mode === 'ugc') {
       memoryModal.classList.remove('open');
-      // 切编辑模式自动把卫星底图打开并调清晰一点方便对照校准
-      if (savedSatStateBeforeEdit === null) {
-        savedSatStateBeforeEdit = { show: showSatellite, opacity: satOpacity };
-      }
-      showSatellite = true;
-      if (satOpacity < 0.72) {
-        setSatOpacity(0.82, true);
-      } else {
-        syncSatelliteDisplay();
-      }
-      showToast('卫星图校准模式：点击任意建筑可改名/调尺寸/上传老照片');
+      ugcCtrl.closeDetail();
+      showToast('🏡 标注我家或选小物件，直接点击 3D 大院即可挂门牌 / 装扮！');
     } else {
-      if (savedSatStateBeforeEdit !== null) {
-        showSatellite = savedSatStateBeforeEdit.show;
-        setSatOpacity(savedSatStateBeforeEdit.opacity, true);
-        savedSatStateBeforeEdit = null;
-      }
       clearSelection();
     }
   }
@@ -3770,18 +3843,12 @@ function showToast(msg) {
 
 function updateStats() {
   if (!currentData) return;
-  const memCount = currentData.buildings.filter((b) => b.memory).length;
+  const homeCount = (latestUgcData.homes || []).filter((h) => !h.hidden).length;
+  const propCount = (latestUgcData.props || []).filter((p) => !p.hidden).length;
   const el = document.getElementById('statsText');
   if (el) {
-    el.textContent = `建筑 ${currentData.buildings.length} 栋 · 记忆点 ${memCount} 个`;
+    el.textContent = `建筑 ${currentData.buildings.length} 栋 · 我家标注 ${homeCount} 户 · 添置物件 ${propCount} 件`;
   }
-}
-
-// 持久化到 localStorage，并同步按需推至云端
-const ADMIN_TOKEN_KEY = 'hhht_guestbook_admin_token';
-
-function getAdminToken() {
-  return sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
 }
 
 function applyCloudOverrides(baseData, overrides) {
@@ -3803,158 +3870,26 @@ function applyCloudOverrides(baseData, overrides) {
   return merged;
 }
 
-function computeCloudOverrides(baseData, curData) {
-  const baseMap = new Map((baseData.buildings || []).map((b) => [b.id, b]));
-  const curMap = new Map((curData.buildings || []).map((b) => [b.id, b]));
-  const buildings = {};
-  const deletedIds = [];
-
-  for (const [id, curB] of curMap.entries()) {
-    const baseB = baseMap.get(id);
-    if (!baseB || JSON.stringify(baseB) !== JSON.stringify(curB)) {
-      buildings[id] = curB;
-    }
-  }
-  for (const id of baseMap.keys()) {
-    if (!curMap.has(id)) deletedIds.push(id);
-  }
-  return { version: 1, buildings, deletedIds };
-}
-
-function syncEditorCloudUI() {
-  const loggedIn = Boolean(getAdminToken());
-  const guestRow = document.getElementById('edCloudGuestRow');
-  const adminRow = document.getElementById('edCloudAdminRow');
-  if (guestRow) guestRow.style.display = loggedIn ? 'none' : 'block';
-  if (adminRow) adminRow.style.display = loggedIn ? 'flex' : 'none';
-}
-
-async function publishCloudOverrides(silent = false) {
-  const token = getAdminToken();
-  if (!token || !defaultData || !currentData) {
-    if (!silent) showToast('请先在编辑器上方输入管理员口令登录，再同步到全院');
-    return false;
-  }
-  const btn = document.getElementById('btnPublishCloud');
-  if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
-  try {
-    const overrides = computeCloudOverrides(defaultData, currentData);
-    const res = await fetch('/api/community', {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({ overrides })
-    });
-    const data = await res.json();
-    if (res.status === 401) {
-      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
-      syncEditorCloudUI();
-      if (!silent) showToast('管理员登录已过期，请重新输入口令登录');
-      return false;
-    }
-    if (!res.ok || !data.ok) throw new Error(data.error || '同步失败');
-    const st = document.getElementById('edCloudStatusText');
-    if (st) st.textContent = `🛡️ 已同步全院 (${data.changedCount} 处修改 · ${data.updatedAt || '刚刚'})`;
-    if (!silent) showToast(`✅ 已同步到全院线上（共 ${data.changedCount} 处修改），所有访客刷新即可看到！`);
-    return true;
-  } catch (err) {
-    if (!silent) showToast(`云端同步失败：${err.message}`);
-    return false;
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '☁️ 同步全院'; }
-  }
-}
-
-const edAdminPwdEl = document.getElementById('edAdminPwd');
-const btnEdAdminLogin = document.getElementById('btnEdAdminLogin');
-const btnPublishCloud = document.getElementById('btnPublishCloud');
-
-async function handleEditorAdminLogin() {
-  if (!edAdminPwdEl) return;
-  const password = edAdminPwdEl.value.trim();
-  if (!password) { showToast('请输入管理员口令'); edAdminPwdEl.focus(); return; }
-  if (btnEdAdminLogin) btnEdAdminLogin.disabled = true;
-  try {
-    const res = await fetch('/api/guestbook/admin/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password })
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok) throw new Error(data.error || '管理员口令错误');
-    sessionStorage.setItem(ADMIN_TOKEN_KEY, data.token);
-    edAdminPwdEl.value = '';
-    syncEditorCloudUI();
-    showToast('管理员登录成功！正在将当前修改同步至全院…');
-    await publishCloudOverrides(false);
-  } catch (err) {
-    showToast(err.message || '口令验证失败');
-    edAdminPwdEl.select();
-  } finally {
-    if (btnEdAdminLogin) btnEdAdminLogin.disabled = false;
-  }
-}
-
-if (btnEdAdminLogin) btnEdAdminLogin.onclick = handleEditorAdminLogin;
-if (edAdminPwdEl) {
-  edAdminPwdEl.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); handleEditorAdminLogin(); }
-  });
-}
-if (btnPublishCloud) btnPublishCloud.onclick = () => publishCloudOverrides(false);
-syncEditorCloudUI();
-
-function saveLocal() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(currentData));
-  } catch (e) {
-    showToast('本地缓存空间接近上限，建议及时点击「导出 JSON」备份');
-  }
-}
-
-// 初始化老厂记忆留言板控制器
-createGuestbookController({ showToast });
-// 初始化怀旧复音口琴 + 白杨树叶沙沙声音乐盒控制器
-const audioCtrl = createNostalgiaAudioController({ showToast });
-
-// 初始化编辑器控制器
-const editorCtrl = createEditorController({
-  getData: () => currentData,
-  getSelectedBuilding,
-  clearSelection,
-  saveLocal,
-  syncCloud: (silent = false) => publishCloudOverrides(silent),
-  isAdminLoggedIn: () => Boolean(getAdminToken()),
-  refreshCloudUI: syncEditorCloudUI,
-  rebuildScene,
+// 初始化玩家共创控制器（标注我家 + 添置小物件）
+const ugcCtrl = createUgcController({
   showToast,
-  replaceData: (newData) => {
-    currentData = newData;
-    saveLocal();
-    buildGround(currentData);
-    rebuildScene();
-    buildLandmarkBar();
-  },
-  resetDefault: async () => {
-    localStorage.removeItem(STORAGE_KEY);
-    if (getAdminToken()) {
-      try {
-        await fetch('/api/community', {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${getAdminToken()}` }
-        });
-      } catch {}
-    }
-    currentData = JSON.parse(JSON.stringify(defaultData));
-    buildGround(currentData);
-    rebuildScene();
-    buildLandmarkBar();
-    editorCtrl.renderSelectedBuilding(null);
-    showToast('已恢复默认初始全院数据');
+  onUgcChanged: (data) => rebuildUgcScene(data),
+  onCloseMode: () => setMode('orbit')
+});
+
+// 初始化极简记忆留言板 + 管理员三合一审核后台控制器
+createGuestbookController({
+  showToast,
+  onAdminDataChanged: () => ugcCtrl.reload(true),
+  onLocateUV: (u, v) => {
+    if (!currentData) return;
+    const { x, z } = uvToWorld(u, v, currentData.meta.worldSize || 566);
+    flyTo([x + 28, 30, z + 34], [x, 3, z]);
   }
 });
+
+// 初始化怀旧复音口琴 + 白杨树叶沙沙声音乐盒控制器
+const audioCtrl = createNostalgiaAudioController({ showToast });
 
 // =========================================================================
 // 10. 主渲染循环（动画、烟囱冒烟、雪花、漫步移动）
@@ -4388,6 +4323,7 @@ async function bootstrap() {
   initSnowSystem();
   buildLandmarkBar();
   syncSatelliteDisplay();
+  ugcCtrl.reload(true);
 
   const loading = document.getElementById('loadingMask');
   if (loading) loading.style.display = 'none';
