@@ -900,7 +900,8 @@ export function createNostalgiaAudioController({ showToast }) {
       // 首次点击「怀旧口琴」按钮时，直接奏响《往事只能回味》口琴 + 白杨树叶沙沙声！
       if (!isPlaying && willOpen) {
         startPlayback();
-        if (showToast) showToast('🎵 已开启《往事只能回味》复音口琴与白杨树叶沙沙声');
+        const curName = TRACKS[trackIndex].title.split(' · ')[0];
+        if (showToast) showToast(`🎵 已开启《${curName}》民谣吉他口琴与白杨树叶沙沙声`);
       }
     };
   }
