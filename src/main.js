@@ -3367,6 +3367,21 @@ function applySeason(season, silent = false) {
 const pinLayer = document.getElementById('pinLayer');
 const pinItems = [];
 
+// 桌面鼠标 & 手机触控统一双击触发器（单击绝不误弹标签或卡片，360ms 内连点两下即触发）
+function bindDoubleActivate(el, onDouble) {
+  let lastTapAt = 0;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const now = performance.now();
+    if (now - lastTapAt <= 360) {
+      lastTapAt = 0;
+      onDouble(e);
+    } else {
+      lastTapAt = now;
+    }
+  });
+}
+
 function rebuildPinOverlay() {
   pinLayer.querySelectorAll('.memory-pin').forEach((el) => el.remove());
   pinItems.length = 0;
@@ -3378,16 +3393,16 @@ function rebuildPinOverlay() {
     const labelText = b.pinLabel || b.name;
     const el = document.createElement('button');
     el.className = 'memory-pin';
+    el.title = '双击查看建筑记忆或填写标注';
     el.innerHTML = `<span class="pin-dot"></span><span class="pin-text">${labelText}</span>`;
-    el.onclick = (e) => {
-      e.stopPropagation();
+    bindDoubleActivate(el, () => {
       if (currentMode === 'ugc') {
         ugcCtrl.handleMapPick({ u: b.u, v: b.v, y: (b.height || 4) + 0.5, buildingName: b.name });
       } else {
         openMemoryCard(b);
         flyToBuilding(b);
       }
-    };
+    });
     pinLayer.appendChild(el);
     const { x, z } = uvToWorld(b.u, b.v, W);
     pinItems.push({
@@ -3426,13 +3441,13 @@ function rebuildUgcScene(ugcData) {
     const el = document.createElement('button');
     el.className = 'home-pin';
     const shortTitle = h.address ? `${h.name} · ${h.address}` : h.name;
+    el.title = '双击查看或修改家庭标注';
     el.innerHTML = `<span class="home-pin-av" style="background:${av.bg}">${av.emoji}</span><span>${shortTitle}</span>`;
-    el.onclick = (e) => {
-      e.stopPropagation();
+    bindDoubleActivate(el, () => {
       ugcCtrl.openHomeDetail(h);
       const { x, z } = uvToWorld(h.u, h.v, W);
       flyTo([x + 28, 28, z + 34], [x, (h.y || 4) * 0.6, z]);
-    };
+    });
     pinLayer.appendChild(el);
     const { x, z } = uvToWorld(h.u, h.v, W);
     homePinItems.push({
@@ -3838,18 +3853,19 @@ const handlePointerEnd = (e) => {
 window.addEventListener('pointerup', handlePointerEnd);
 window.addEventListener('pointercancel', handlePointerEnd);
 
-renderer.domElement.addEventListener('click', (e) => {
-  if (e.button !== 0) return;
-  // 忽略双指捏合缩放/平移后的松手误点，以及拖拽平移后的松手点击
-  if (hadMultiTouchInGesture) return;
-  if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 9) return;
+// 统一画布双击判定（同时兼容桌面鼠标双击与手机触控双次轻点；单击不误弹任何标签/填写框）
+let lastCanvasTapTime = 0;
+let lastCanvasTapX = 0;
+let lastCanvasTapY = 0;
 
+function handleCanvasDoubleActivate(clientX, clientY) {
+  if (document.body.classList.contains('is-zen-preview')) return;
   const rect = renderer.domElement.getBoundingClientRect();
-  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
-  // 玩家「🏡 标注与装扮」模式下：点击建筑或地面即可标注我家 / 添置小物件
+  // 1) 「🏡 装扮」模式下：双击建筑或地面选定我家位置 / 摆放小物件
   if (currentMode === 'ugc') {
     const tab = ugcCtrl.getActiveTab();
     if (tab === 'home') {
@@ -3876,7 +3892,7 @@ renderer.domElement.addEventListener('click', (e) => {
     return;
   }
 
-  // 检查是否点击了玩家添加的小物件或家庭标杆
+  // 2) 鸟瞰模式下：双击玩家小物件或家庭标杆 -> 弹出详情与修改删除卡
   const uHits = raycaster.intersectObjects(ugcGroup.children, true);
   if (uHits.length > 0) {
     let obj = uHits[0].object;
@@ -3893,7 +3909,7 @@ renderer.domElement.addEventListener('click', (e) => {
     }
   }
 
-  // 检查是否左键选取了某栋建筑
+  // 3) 鸟瞰模式下：双击建筑 -> 高亮并弹出建筑记忆/填写标签卡
   const bHits = raycaster.intersectObjects(dynamicGroup.children, true);
   if (bHits.length > 0) {
     let obj = bHits[0].object;
@@ -3906,15 +3922,36 @@ renderer.domElement.addEventListener('click', (e) => {
       return;
     }
   }
+}
 
-  // 左键点空地时清除普通模式下的选中高亮与详情卡
+renderer.domElement.addEventListener('click', (e) => {
+  if (e.button !== 0) return;
+  // 忽略双指捏合缩放/平移后的松手误点，以及拖拽平移后的松手点击
+  if (hadMultiTouchInGesture) return;
+  if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 9) return;
+
+  const now = performance.now();
+  const isDoubleTap = (now - lastCanvasTapTime <= 360) && (Math.hypot(e.clientX - lastCanvasTapX, e.clientY - lastCanvasTapY) <= 22);
+  if (isDoubleTap) {
+    lastCanvasTapTime = 0;
+    handleCanvasDoubleActivate(e.clientX, e.clientY);
+    return;
+  }
+  lastCanvasTapTime = now;
+  lastCanvasTapX = e.clientX;
+  lastCanvasTapY = e.clientY;
+
+  // 单击仅作无干扰的轻量操作：普通模式清除已打开卡片，漫步模式走到点击位置（绝不误弹标签卡）
   if (currentMode === 'orbit') {
     clearSelection();
     ugcCtrl.closeDetail();
   }
 
-  // 漫步模式下点击地面：卡通小人自动走过去！
   if (currentMode === 'walk') {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
     const gHits = raycaster.intersectObjects(groundGroup.children, true);
     if (gHits.length > 0) {
       const p = gHits[0].point;
@@ -4735,7 +4772,7 @@ function syncTouchModeUI(silent = false) {
         ? '单指平移大院 · 双指缩放与旋转 · 右侧 🗺️ 全览'
         : '单指旋转视角 · 双指缩放与平移 · 右侧 🗺️ 全览';
     } else {
-      controlTipTextEl.textContent = '左键点选/按住平移 · 中键旋转 · 滚轮缩放 · 右键全览';
+      controlTipTextEl.textContent = '左键拖动平移 · 双击建筑/标签查看填写 · 中键旋转 · 滚轮缩放 · 右键全览';
     }
   }
   if (!silent) {
@@ -4786,6 +4823,86 @@ if (btnHudCollapse && hudTopleftEl) {
     btnHudCollapse.classList.remove('active');
   });
 }
+
+// =========================================================================
+// 纯净全屏预览往复切换（调用浏览器原生全屏隐藏地址栏/标签页，并隐藏全部页面按钮与气泡标签）
+// =========================================================================
+const btnZenFullscreen = document.getElementById('btnZenFullscreen');
+const btnExitZen = document.getElementById('btnExitZen');
+let zenEnteredBrowserFs = false;
+
+function getNativeFullscreenEl() {
+  return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+}
+
+function enterZenPreview() {
+  if (hudTopleftEl) hudTopleftEl.classList.add('is-collapsed');
+  if (btnHudCollapse) btnHudCollapse.classList.remove('active');
+  const audioPanelEl = document.getElementById('audioPanel');
+  if (audioPanelEl) audioPanelEl.classList.remove('open');
+  memoryModal.classList.remove('open');
+  ugcCtrl.closeDetail();
+  if (currentMode === 'ugc') setMode('orbit');
+
+  document.body.classList.add('is-zen-preview');
+  zenEnteredBrowserFs = false;
+
+  const docEl = document.documentElement;
+  const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.msRequestFullscreen;
+  if (req && !getNativeFullscreenEl()) {
+    try {
+      const p = req.call(docEl);
+      zenEnteredBrowserFs = true;
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => { zenEnteredBrowserFs = false; });
+      }
+    } catch {
+      zenEnteredBrowserFs = false;
+    }
+  }
+  setTimeout(handleViewportResize, 80);
+}
+
+function exitZenPreview() {
+  document.body.classList.remove('is-zen-preview');
+  zenEnteredBrowserFs = false;
+  if (getNativeFullscreenEl()) {
+    const ex = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+    if (ex) {
+      try {
+        const p = ex.call(document);
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch {}
+    }
+  }
+  setTimeout(handleViewportResize, 80);
+}
+
+if (btnZenFullscreen) {
+  btnZenFullscreen.onclick = () => {
+    if (document.body.classList.contains('is-zen-preview')) exitZenPreview();
+    else enterZenPreview();
+  };
+}
+if (btnExitZen) {
+  btnExitZen.onclick = () => exitZenPreview();
+}
+
+const onFsChange = () => {
+  // 用户按浏览器 Esc 退出系统全屏时，同步恢复大院所有按钮与标签
+  if (!getNativeFullscreenEl() && zenEnteredBrowserFs && document.body.classList.contains('is-zen-preview')) {
+    document.body.classList.remove('is-zen-preview');
+    zenEnteredBrowserFs = false;
+  }
+  setTimeout(handleViewportResize, 80);
+};
+document.addEventListener('fullscreenchange', onFsChange);
+document.addEventListener('webkitfullscreenchange', onFsChange);
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.body.classList.contains('is-zen-preview')) {
+    exitZenPreview();
+  }
+});
 
 // 手机端「走进大院」虚拟方向键（按住连续行走，松手即停）
 document.querySelectorAll('#mobileWalkPad .mwalk-btn').forEach((btn) => {

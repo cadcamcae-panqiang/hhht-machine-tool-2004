@@ -245,22 +245,22 @@ export function createUgcController({ showToast, onUgcChanged, onCloseMode, onOp
       if (editingHomeId) {
         const where = pendingHomePoint && pendingHomePoint.buildingName ? `（${pendingHomePoint.buildingName}）` : '';
         pickHintEl.className = 'ugc-pick-hint ready';
-        pickHintEl.textContent = `✏️ 正在修改你的家庭门牌${where}：可改头像/文字，也可点击地图换位置，改完点「保存修改」`;
+        pickHintEl.textContent = `✏️ 正在修改你的家庭门牌${where}：可改头像/文字，也可双击地图换位置，改完点「保存修改」`;
       } else if (pendingHomePoint) {
         const where = pendingHomePoint.buildingName ? `（${pendingHomePoint.buildingName}）` : '';
         pickHintEl.className = 'ugc-pick-hint ready';
-        pickHintEl.textContent = `✅ 已选定位置${where}，填写下方信息后点「挂上我家门牌」（也可重新点地图换位置）`;
+        pickHintEl.textContent = `✅ 已选定位置${where}，填写下方信息后点「挂上我家门牌」（也可重新双击地图换位置）`;
       } else {
         pickHintEl.className = 'ugc-pick-hint';
-        pickHintEl.textContent = '👆 请先在 3D 大院里点击你家所在的房子或院子位置';
+        pickHintEl.textContent = '👆 请先在 3D 大院里双击你家所在的房子或院子位置';
       }
     }
     if (propPickTipEl) {
       const meta = getUgcPropMeta(selectedPropType);
       if (editingPropId) {
-        propPickTipEl.textContent = `✏️ 正在修改「${meta.icon} ${meta.label}」：可换物件样式/改角度/改备注，点击 3D 地面可挪到新位置，改完点下方「保存物件修改」`;
+        propPickTipEl.textContent = `✏️ 正在修改「${meta.icon} ${meta.label}」：可换物件样式/改角度/改备注，双击 3D 地面可挪到新位置，改完点下方「保存物件修改」`;
       } else {
-        propPickTipEl.textContent = `👆 当前已选「${meta.icon} ${meta.label}」，直接点击 3D 大院里的任意地面即可种下/摆放！`;
+        propPickTipEl.textContent = `👆 当前已选「${meta.icon} ${meta.label}」，双击 3D 大院里的任意地面即可种下/摆放！`;
       }
     }
   }

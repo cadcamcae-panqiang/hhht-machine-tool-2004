@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>呼和浩特机床附件厂 · 记忆微缩 3D 社区</title>
   <meta name="description" content="呼和浩特机床附件厂老厂大院记忆微缩 3D 社区：红砖平房小院、子弟小学、大礼堂《少林寺》、怀旧复音口琴与老街坊记忆留言板。" />
-  <link rel="stylesheet" href="./style.5c341f2f.css" />
+  <link rel="stylesheet" href="./style.e71485a5.css" />
   <script>
     function showBootError(msg) {
       var mask = document.getElementById('loadingMask');
@@ -24,8 +24,8 @@
 </head>
 <body>
   <div id="loadingMask">
-    <div>正在搭建呼和浩特机床附件厂记忆大院…</div>
-    <div style="font-size:12px;color:#6b746a;font-weight:400;">北职工生活区 · 子弟小学 · 南生产厂区 · 东北大煤场</div>
+    <div style="font-size:17px;font-weight:700;letter-spacing:0.6px;color:#263832;">正在推开呼和浩特机床附件厂的时光之门…</div>
+    <div style="font-size:12.5px;color:#6e6558;font-weight:400;margin-top:6px;letter-spacing:0.4px;">白杨树下的红砖小院 · 放学铃声与夏夜口琴 · 一代人的青春与故土</div>
   </div>
 
   <div id="canvasWrap"></div>
@@ -72,8 +72,12 @@
         <span id="gbCountBadge" class="gb-badge" style="display:none;">0</span>
       </button>
       <button type="button" id="btnOpenAdminDesk" class="hud-admin-btn" title="管理员标签与内容管理台">🔑<span>管理</span></button>
+      <button type="button" id="btnZenFullscreen" class="hud-zen-btn" title="纯净全屏预览（隐藏浏览器标签栏及全部按钮与标签）">⛶<span>全屏</span></button>
     </div>
   </header>
+
+  <!-- 全屏纯净预览时的右上角半透明往复退出按钮 -->
+  <button type="button" id="btnExitZen" class="zen-exit-btn" title="退出纯净全屏预览，恢复所有按钮与标签 (Esc)">✕ 退出全屏</button>
 
   <!-- 按需展开的图层与统计小下拉卡（默认收起，绝不遮挡大院画面） -->
   <aside id="hudTopleft" class="hud-topleft is-collapsed" aria-label="图层开关与大院统计">
@@ -88,7 +92,7 @@
         <label><input id="togglePins" type="checkbox" checked /> 记忆气泡</label>
       </div>
       <div id="statsText" class="stats-bar">正在统计大院建筑…</div>
-      <div id="controlTipText" class="mouse-tip">左键点选/按住平移 · 中键旋转 · 滚轮缩放 · 右键全览</div>
+      <div id="controlTipText" class="mouse-tip">左键拖动平移 · 双击建筑/标签查看填写 · 中键旋转 · 滚轮缩放 · 右键全览</div>
     </div>
   </aside>
 
@@ -219,7 +223,7 @@
 
     <!-- Tab 1：给自己家做标注（卡通头像 + 门牌 + 故事） -->
     <div id="ugcHomeSec" class="ugc-section">
-      <div id="ugcHomePickHint" class="ugc-pick-hint">👆 请先在 3D 大院里点击你家所在的房子或院子位置</div>
+      <div id="ugcHomePickHint" class="ugc-pick-hint">👆 请先在 3D 大院里双击你家所在的房子或院子位置</div>
 
       <div class="ugc-label">选择你的卡通头像</div>
       <div id="ugcAvatarGrid" class="avatar-grid"></div>
@@ -266,7 +270,7 @@
         <input id="ugcPropNote" type="text" maxlength="60" placeholder="如：在院口种一棵大白杨！" />
       </div>
 
-      <div id="ugcPropPickTip" class="ugc-pick-hint ready" style="margin-top:9px;">👆 当前已选「🌳 白杨树」，直接点击 3D 地面即可种下！</div>
+      <div id="ugcPropPickTip" class="ugc-pick-hint ready" style="margin-top:9px;">👆 当前已选「🌳 白杨树」，双击 3D 地面即可种下！</div>
 
       <div id="ugcPropEditRow" class="ugc-submit-row" style="display:none;">
         <button type="button" id="btnSavePropEdit" class="primary-btn" style="flex:1;">💾 保存物件修改</button>
@@ -415,7 +419,7 @@
     </section>
   </div>
 
-  <script defer src="./app.1d1b15f0.js"></script>
+  <script defer src="./app.2e0d5fd7.js"></script>
   <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}</script>
 </body>
 </html>
