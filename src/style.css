@@ -164,13 +164,14 @@ html, body {
 }
 
 .mode-btn {
-  padding: 7px 6px;
+  padding: 7px 4px;
   border: 1px solid var(--border);
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.55);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.16s ease;
 }
@@ -276,6 +277,7 @@ input[type="range"] {
   color: var(--ink);
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -2574,6 +2576,64 @@ body.is-touch .touch-pad {
 
 body.is-touch.mode-walk .mobile-walk-pad {
   display: flex;
+}
+
+/* =========================================================================
+   中等桌面 / 侧栏分屏防重叠排版（901px ~ 1240px）
+   将四季切换条居中在左右两侧控件的空隙内，避免与左上角主控卡片重叠
+   ========================================================================= */
+@media (max-width: 1240px) and (min-width: 901px) {
+  .hud-topleft {
+    width: 288px;
+    padding: 12px 13px;
+  }
+
+  .topright-actions {
+    gap: 6px;
+  }
+
+  .audio-fab,
+  .guestbook-fab {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+
+  .season-bar {
+    left: calc(50% + 42px);
+    padding: 4px 5px;
+    gap: 3px;
+    max-width: calc(100vw - 548px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .season-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .season-btn {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 1040px) and (min-width: 901px) {
+  .audio-fab,
+  .guestbook-fab {
+    padding: 6px 9px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+
+  .season-bar {
+    left: calc(50% + 46px);
+    max-width: calc(100vw - 524px);
+  }
+
+  .season-btn {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
 }
 
 /* =========================================================================
