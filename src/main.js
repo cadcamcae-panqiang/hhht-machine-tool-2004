@@ -31,7 +31,7 @@ import { createGuestbookController } from './guestbook.js';
 import { createNostalgiaAudioController } from './audio.js';
 import { createUgcController, getAvatarMeta } from './ugc.js';
 
-const STORAGE_KEY = 'hhht_machine_tool_2004_v29';
+const STORAGE_KEY = 'hhht_machine_tool_2004_v30';
 
 // =========================================================================
 // 1. 场景、渲染器与灯光初始化

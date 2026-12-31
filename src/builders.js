@@ -852,10 +852,10 @@ export function buildBuilding(item, worldSize, envRefs) {
     }
 
     // 户户独门小院：1.8 米高红砖围墙（东西两端+户间隔墙+南围墙）+ 每户深绿双开小院门 + 院内方砖地坪！
-    // 厂幼儿园 4 排平房（b_kinder_*）与子弟小学西侧 3 排教工排房（bungalow_教工排房_*）为校园公共区，不建户户小院
-    if (!(item.id && (item.id.startsWith('b_kinder_') || item.id.startsWith('bungalow_教工排房_')))) {
+    // 院子南北宽度严格 1:1 等于平房宽度（yardD = d）；厂幼儿园、教工排房及大跨度公共平房（d > 8）不建户户小院
+    if (d <= 8 && !(item.id && (item.id.startsWith('b_kinder_') || item.id.startsWith('bungalow_教工排房_')))) {
       const wallH = 1.8;
-      const yardD = 2.2;
+      const yardD = d;
       const wallT = 0.28;
       const zStart = d / 2;
       const zFront = d / 2 + yardD;
