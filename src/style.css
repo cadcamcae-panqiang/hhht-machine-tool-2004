@@ -3668,3 +3668,138 @@ body.is-zen-preview #placeBanner {
     line-height: 13px;
   }
 }
+
+/* ====== 大礼堂门口 · 真实象棋实时同步观战棋盘 ====== */
+.chess-viewer-panel {
+  position: fixed;
+  top: 62px;
+  right: 14px;
+  width: 312px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  z-index: 64;
+  background: rgba(252, 247, 236, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(132, 96, 56, 0.34);
+  border-radius: 16px;
+  box-shadow: 0 14px 36px rgba(32, 22, 12, 0.24);
+  padding: 12px 13px;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  color: #2f261e;
+}
+.chess-viewer-panel.open {
+  display: flex;
+}
+body.is-zen-preview #chessViewerPanel {
+  display: none !important;
+}
+.cv-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cv-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #283a33;
+}
+.cv-sub {
+  font-size: 11px;
+  color: #7c6954;
+  margin-top: 2px;
+}
+.cv-game-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.cv-game-btn {
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(132, 96, 56, 0.28);
+  background: #fffaf0;
+  color: #5c4b39;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cv-game-btn.active {
+  background: #2f5949;
+  color: #fffaf0;
+  border-color: #2f5949;
+}
+.cv-board-wrap {
+  display: flex;
+  justify-content: center;
+  background: #e6c484;
+  border-radius: 10px;
+  padding: 6px;
+  border: 1px solid rgba(107, 66, 32, 0.4);
+  box-shadow: inset 0 1px 6px rgba(80, 48, 20, 0.18);
+}
+#chessBoard2d {
+  width: 100%;
+  max-width: 274px;
+  height: auto;
+  display: block;
+}
+.cv-move-banner {
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(47, 89, 73, 0.10);
+  border: 1px solid rgba(47, 89, 73, 0.22);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #23473a;
+  text-align: center;
+  line-height: 1.4;
+}
+.cv-move-banner.is-check {
+  background: rgba(194, 58, 42, 0.14);
+  border-color: rgba(194, 58, 42, 0.42);
+  color: #a8281b;
+}
+.cv-controls {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.cv-ctrl-btn {
+  padding: 5px 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(132, 96, 56, 0.28);
+  background: #fff;
+  color: #463a2e;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cv-ctrl-btn.is-primary {
+  background: #c24b37;
+  color: #fff;
+  border-color: #c24b37;
+}
+.cv-tip {
+  font-size: 10.5px;
+  color: #7b6c5a;
+  text-align: center;
+  line-height: 1.4;
+}
+@media (max-width: 600px) {
+  .chess-viewer-panel {
+    left: 50%;
+    right: auto;
+    top: 52px;
+    transform: translateX(-50%);
+    width: calc(100vw - 24px);
+    max-width: 316px;
+    padding: 10px 11px;
+  }
+  #chessBoard2d {
+    max-width: 244px;
+  }
+}

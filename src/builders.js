@@ -4032,70 +4032,145 @@ export function buildElderlyMan({
 }
 
 /**
- * 构建大礼堂门口「中国象棋桌 + 棋盘棋子 + 四方木凳 + 茶缸」
+ * 生成单枚中国象棋子高清汉字顶面 Canvas 纹理（朱红 / 墨黑双圈楷体）
+ */
+const _chessPieceTexCache = new Map();
+function getChessPieceTexture(char, isRed) {
+  const key = (isRed ? 'r_' : 'b_') + char;
+  if (_chessPieceTexCache.has(key)) return _chessPieceTexCache.get(key);
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  // 温润木质底色
+  const grad = ctx.createRadialGradient(54, 50, 10, 64, 64, 62);
+  grad.addColorStop(0, '#f8e6bd');
+  grad.addColorStop(1, '#dcba7e');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(64, 64, 62, 0, Math.PI * 2);
+  ctx.fill();
+
+  const ink = isRed ? '#b8251a' : '#1b2026';
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(64, 64, 52, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(64, 64, 45, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = ink;
+  ctx.font = 'bold 62px "KaiTi", "STKaiti", "SimSun", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(char, 64, 67);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _chessPieceTexCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * 构建大礼堂门口「中国象棋桌 + 32 枚高清汉字立体棋子 + 四方木凳 + 茶缸」
+ * - 棋盘沿东西铺开：红方坐西(x<0)，黑方坐东(x>0)，支持真实 9x10 实战名局逐子对弈与吃子摆桌沿
  */
 export function buildChessTable() {
   const g = new THREE.Group();
   const woodMat = new THREE.MeshLambertMaterial({ color: 0x825132 });
   const stoolMat = new THREE.MeshLambertMaterial({ color: 0x9b6841 });
 
-  // 复古四脚木方桌 (1.6m × 1.6m × 高 0.86m)
-  const top = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.10, 1.62), woodMat);
+  // 复古四脚木方桌 (1.76m × 1.76m × 高 0.86m)
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.10, 1.76), woodMat);
   top.position.y = 0.84;
   top.castShadow = true;
   top.receiveShadow = true;
   g.add(top);
-  [[-0.68, -0.68], [0.68, -0.68], [-0.68, 0.68], [0.68, 0.68]].forEach(([lx, lz]) => {
+  [[-0.74, -0.74], [0.74, -0.74], [-0.74, 0.74], [0.74, 0.74]].forEach(([lx, lz]) => {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.82, 0.11), woodMat);
     leg.position.set(lx, 0.41, lz);
     leg.castShadow = true;
     g.add(leg);
   });
 
-  // 桌面象棋盘
-  const boardMat = new THREE.MeshLambertMaterial({ map: getChessBoardTexture() });
-  const board = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.03, 1.16), boardMat);
-  board.position.set(0, 0.905, 0);
-  g.add(board);
+  // 棋盘旋转 90° 让红方(row=9)朝西坐镇、黑方(row=0)朝东坐镇，与东西两位大爷严格对应！
+  const boardGroup = new THREE.Group();
+  boardGroup.position.set(0, 0.905, 0);
+  boardGroup.rotation.y = -Math.PI / 2;
+  g.add(boardGroup);
 
-  // 20 枚红黑立体圆木象棋子（残局对弈布局）
-  const redPieceMat = new THREE.MeshLambertMaterial({ color: 0xc43628 });
-  const blkPieceMat = new THREE.MeshLambertMaterial({ color: 0x262a2e });
-  const woodRimMat = new THREE.MeshLambertMaterial({ color: 0xe9cf9b });
-  const pieceGeo = new THREE.CylinderGeometry(0.052, 0.055, 0.028, 10);
-  const redPts = [
-    [-0.36, 0.42], [-0.14, 0.44], [0.02, 0.48], [0.22, 0.40], [0.38, 0.34],
-    [-0.28, 0.22], [0.16, 0.24], [-0.04, 0.14], [0.30, 0.12], [-0.20, 0.06]
-  ];
-  const blkPts = [
-    [-0.34, -0.44], [-0.12, -0.42], [0.04, -0.48], [0.24, -0.38], [0.36, -0.32],
-    [-0.24, -0.20], [0.14, -0.26], [0.00, -0.14], [-0.36, -0.10], [0.26, -0.06]
-  ];
-  const addPiece = (px, pz, mat) => {
-    const p = new THREE.Mesh(pieceGeo, [woodRimMat, mat, woodRimMat]);
-    p.position.set(px, 0.935, pz);
-    g.add(p);
-    return p;
+  const boardW = 1.14;
+  const boardH = 1.26;
+  const boardMat = new THREE.MeshLambertMaterial({ map: getChessBoardTexture() });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(boardW, 0.03, boardH), boardMat);
+  boardGroup.add(board);
+
+  // 标准 9×10 交叉点转 boardGroup 局部坐标（与 getChessBoardTexture padX=24, padY=20 严格对齐）
+  const gridLeft = -boardW * (0.5 - 24 / 256);
+  const gridRight = boardW * (0.5 - 24 / 256);
+  const gridTop = -boardH * (0.5 - 20 / 256);
+  const gridBottom = boardH * (0.5 - 20 / 256);
+  const boardToLocal = (col, row) => ({
+    x: gridLeft + (col / 8) * (gridRight - gridLeft),
+    y: 0.032,
+    z: gridTop + (row / 9) * (gridBottom - gridTop)
+  });
+  // 被吃棋子在桌沿两排整齐码放的坐标（boardGroup 局部坐标系下，位于棋盘左右桌沿外侧）
+  const captureSlotLocal = (side, idx) => {
+    const lane = side === 'b' ? -1 : 1; // 被吃的黑子摆红方右侧，被吃的红子摆黑方右侧
+    const colOff = Math.floor(idx / 8);
+    const rowIdx = idx % 8;
+    return {
+      x: lane * (boardW * 0.5 + 0.11 + colOff * 0.105),
+      y: 0.015,
+      z: -0.42 + rowIdx * 0.12
+    };
   };
-  redPts.forEach(([px, pz]) => addPiece(px, pz, redPieceMat));
-  blkPts.forEach(([px, pz]) => addPiece(px, pz, blkPieceMat));
-  const activePiece = addPiece(0.08, 0.02, redPieceMat);
+
+  // 生成全部 32 枚真实汉字立体棋子
+  const woodRimMat = new THREE.MeshLambertMaterial({ color: 0xe6c78c });
+  const pieceGeo = new THREE.CylinderGeometry(0.052, 0.055, 0.028, 12);
+  const initialDefs = [
+    // 黑方 16 子 (row 0, 2, 3)
+    ['b', '車', 0, 0], ['b', '馬', 1, 0], ['b', '象', 2, 0], ['b', '士', 3, 0], ['b', '將', 4, 0],
+    ['b', '士', 5, 0], ['b', '象', 6, 0], ['b', '馬', 7, 0], ['b', '車', 8, 0],
+    ['b', '砲', 1, 2], ['b', '砲', 7, 2],
+    ['b', '卒', 0, 3], ['b', '卒', 2, 3], ['b', '卒', 4, 3], ['b', '卒', 6, 3], ['b', '卒', 8, 3],
+    // 红方 16 子 (row 6, 7, 9)
+    ['r', '兵', 0, 6], ['r', '兵', 2, 6], ['r', '兵', 4, 6], ['r', '兵', 6, 6], ['r', '兵', 8, 6],
+    ['r', '炮', 1, 7], ['r', '炮', 7, 7],
+    ['r', '俥', 0, 9], ['r', '傌', 1, 9], ['r', '相', 2, 9], ['r', '仕', 3, 9], ['r', '帥', 4, 9],
+    ['r', '仕', 5, 9], ['r', '相', 6, 9], ['r', '傌', 7, 9], ['r', '俥', 8, 9]
+  ];
+  const pieces = initialDefs.map(([side, char, col, row], idx) => {
+    const topMat = new THREE.MeshLambertMaterial({ map: getChessPieceTexture(char, side === 'r') });
+    const mesh = new THREE.Mesh(pieceGeo, [woodRimMat, topMat, woodRimMat]);
+    const p = boardToLocal(col, row);
+    mesh.position.set(p.x, p.y, p.z);
+    // 红方汉字面向红方(西)，黑方汉字面向黑方(东)
+    mesh.rotation.y = side === 'r' ? 0 : Math.PI;
+    boardGroup.add(mesh);
+    return { id: idx, side, char, initCol: col, initRow: row, col, row, captured: false, mesh };
+  });
 
   // 桌角白搪瓷大茶缸
   const mug = new THREE.Mesh(
     new THREE.CylinderGeometry(0.07, 0.068, 0.15, 10),
     new THREE.MeshLambertMaterial({ color: 0xf4f1e6 })
   );
-  mug.position.set(0.64, 0.96, 0.56);
+  mug.position.set(0.72, 0.96, 0.68);
   const mugBand = new THREE.Mesh(
     new THREE.CylinderGeometry(0.072, 0.072, 0.035, 10),
     new THREE.MeshLambertMaterial({ color: 0xc23c2c })
   );
-  mugBand.position.set(0.64, 0.97, 0.56);
+  mugBand.position.set(0.72, 0.97, 0.68);
   g.add(mug, mugBand);
 
   // 东西两侧对弈方木凳
-  [-1.22, 1.22].forEach((sx) => {
+  [-1.28, 1.28].forEach((sx) => {
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.54), stoolMat);
     seat.position.set(sx, 0.48, 0);
     seat.castShadow = true;
@@ -4104,7 +4179,16 @@ export function buildChessTable() {
     g.add(seat, base);
   });
 
-  g.userData = { activePiece };
+  g.traverse((obj) => {
+    if (obj.isMesh) obj.userData.pickKind = 'chess_table';
+  });
+  g.userData = {
+    kind: 'chess_table',
+    boardGroup,
+    pieces,
+    boardToLocal,
+    captureSlotLocal
+  };
   return g;
 }
 

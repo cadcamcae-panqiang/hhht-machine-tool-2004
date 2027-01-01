@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>呼和浩特机床附件厂 · 记忆微缩 3D 社区</title>
   <meta name="description" content="呼和浩特机床附件厂老厂大院记忆微缩 3D 社区：红砖平房小院、子弟小学、大礼堂《少林寺》、怀旧复音口琴与老街坊记忆留言板。" />
-  <link rel="stylesheet" href="./style.d5bb4b8f.css" />
+  <link rel="stylesheet" href="./style.f14078fa.css" />
   <script>
     function showBootError(msg) {
       var mask = document.getElementById('loadingMask');
@@ -419,7 +419,33 @@
     </section>
   </div>
 
-  <script defer src="./app.11b71ca9.js"></script>
+  <!-- 大礼堂门口 · 真实象棋对局实时同步观战棋盘 -->
+  <aside id="chessViewerPanel" class="chess-viewer-panel" aria-label="大礼堂门口象棋实时观战棋盘">
+    <div class="cv-head">
+      <div>
+        <div class="cv-title">♟️ 大礼堂门口 · 真实象棋对局</div>
+        <div id="cvGameSubtitle" class="cv-sub">橘中秘 · 顺炮直车破横车</div>
+      </div>
+      <button type="button" id="btnCloseChessViewer" class="audio-close-btn" title="关闭观战棋盘">×</button>
+    </div>
+    <div class="cv-game-switch">
+      <button type="button" class="cv-game-btn active" data-chess-game="0">名局一：顺炮破横车</button>
+      <button type="button" class="cv-game-btn" data-chess-game="1">名局二：中炮破屏风马</button>
+    </div>
+    <div class="cv-board-wrap">
+      <canvas id="chessBoard2d" width="324" height="360"></canvas>
+    </div>
+    <div id="cvMoveBanner" class="cv-move-banner">第 0 步 · 摆好棋盘准备开局</div>
+    <div class="cv-controls">
+      <button type="button" id="btnChessPrev" class="cv-ctrl-btn" title="回看上一步">⏮ 上一步</button>
+      <button type="button" id="btnChessPlayPause" class="cv-ctrl-btn is-primary">⏸ 暂停</button>
+      <button type="button" id="btnChessNext" class="cv-ctrl-btn" title="单步向前">下一步 ⏭</button>
+      <button type="button" id="btnChessReset" class="cv-ctrl-btn" title="重新开局">↺ 重开</button>
+    </div>
+    <div class="cv-tip">与 3D 大礼堂门口象棋桌 32 枚汉字棋子实时同步，吃子自动摆桌沿。</div>
+  </aside>
+
+  <script defer src="./app.3c74b8f2.js"></script>
   <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}</script>
 </body>
 </html>

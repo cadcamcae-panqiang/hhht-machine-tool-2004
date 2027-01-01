@@ -158,21 +158,94 @@ const soccerState = {
   goalWest: null,
   goalEast: null,
   goalBurst: null,
+  saveBurst: null,
   attackTeam: 'red',      // 'red' 攻东门(+X)，'blue' 攻西门(-X)
-  phase: 'dribble',       // 'dribble' | 'pass' | 'shoot' | 'celebrate'
+  phase: 'dribble',       // 'dribble' | 'pass' | 'shoot' | 'deflect' | 'celebrate'
+  shotOutcome: 'goal',    // 'goal'(30%) | 'saved'(50%门将飞扑) | 'post'(20%击柱弹出)
   passCount: 0,
   carrier: null,
   receiver: null,
   shooter: null,
   phaseTimer: 0,
   goalCornerZ: 0,
-  keeperDiveDir: 1
+  keeperDiveDir: 1,
+  reboundStart: new THREE.Vector3(),
+  reboundEnd: new THREE.Vector3()
 };
 
 const basketballCourtsState = [];
 const vintageBuses = [];
 const busLitMaterials = [];
 const busHeadlightCones = [];
+const CHESS_GAMES = [
+  {
+    name: '橘中秘 · 顺炮直车破横车',
+    subtitle: '名局一 · 古谱经典双车中炮强攻（29 步）',
+    moves: [
+      [7,7,4,7,'炮二平五','红方当头炮先声夺人'],
+      [7,2,4,2,'炮8平5','黑方顺手炮针锋相对'],
+      [7,9,6,7,'马二进三','红跳正马护中兵'],
+      [7,0,6,2,'马8进7','黑跃正马守中卒'],
+      [8,9,7,9,'车一平二','红出直车抢占要道'],
+      [8,0,8,1,'车9进1','黑起横车暗藏杀机'],
+      [7,9,7,3,'车二进六','红过河车强行压境'],
+      [8,1,3,1,'车9平4','黑横车占肋反击'],
+      [7,3,6,3,'车二平三','红平车吃卒压马'],
+      [3,1,3,8,'车4进7','黑车直插红方下二路'],
+      [4,7,4,3,'炮五进四','红中炮轰卒一声将军！', true],
+      [3,0,4,1,'士4进5','黑补士稳住中宫'],
+      [1,9,2,7,'马八进七','红跳左马护中防反'],
+      [1,0,2,2,'马2进3','黑跳正马连环防守'],
+      [0,9,1,9,'车九平八','红双车全线出动'],
+      [0,0,1,0,'车1平2','黑出左车准备对攻'],
+      [6,3,6,2,'车三进一','红车悍然砍掉黑7路马！'],
+      [1,2,1,6,'炮2进4','黑左炮过河寻机反扑'],
+      [6,2,6,1,'车三进一','红车再进一步紧逼九宫'],
+      [1,0,1,4,'车2进4','黑车巡河企图兑子'],
+      [6,1,5,1,'车三平四','红车切入肋道威胁砍士'],
+      [4,0,3,0,'将5平4','黑将避开中路炮车威胁'],
+      [5,1,5,0,'车四进一','红车砍掉黑底士将军！', true],
+      [3,0,3,1,'将4进1','黑将被迫上二楼躲避'],
+      [5,0,5,1,'车四退一','红车退守肋线步步紧逼'],
+      [3,1,3,2,'将4进1','黑将再上三楼已成孤军'],
+      [5,1,4,1,'车四平五','红车再砍中士大势已定！'],
+      [1,4,4,4,'车2平5','黑车平中做最后抵抗'],
+      [4,1,4,2,'车五退一','红车退吃黑中炮照将，红方胜定！', true]
+    ]
+  },
+  {
+    name: '中炮过河车破屏风马',
+    subtitle: '名局二 · 大院老棋友最爱经典布局（25 步）',
+    moves: [
+      [7,7,4,7,'炮二平五','红方中炮开局稳健大气'],
+      [7,0,6,2,'马8进7','黑方屏风马以静制动'],
+      [7,9,6,7,'马二进三','红方正马护兵'],
+      [6,3,6,4,'卒7进1','黑挺7路卒活马制敌'],
+      [8,9,7,9,'车一平二','红亮直车虎视眈眈'],
+      [8,0,7,0,'车9平8','黑出直车针锋相对'],
+      [7,9,7,3,'车二进六','红过河车直压卒林线'],
+      [1,0,2,2,'马2进3','黑双马屏风阵型成型'],
+      [4,6,4,5,'兵五进一','红挺中兵强行中路突破'],
+      [3,0,4,1,'士4进5','黑补士加固中路'],
+      [4,5,4,4,'兵五进一','红中兵渡河直冲黑营'],
+      [4,3,4,4,'卒5进1','黑中卒吃兵寸土必争'],
+      [6,7,4,6,'马三进五','红跃盘头马借势助威'],
+      [1,2,1,6,'炮2进4','黑左炮过河封锁红马'],
+      [4,6,5,4,'马五进四','红马渡河扑向黑方腹地'],
+      [7,2,7,1,'炮8退1','黑退炮准备平中打马'],
+      [5,4,6,2,'马四进三','红马一脚踏掉黑7路马！'],
+      [7,1,6,1,'炮8平7','黑平炮瞄准红过河马'],
+      [7,3,7,0,'车二进三','红车沉底直吃黑8路车！'],
+      [4,0,3,0,'将5平4','黑将避让防沉底绝杀'],
+      [7,0,6,0,'车二平三','红底车砍象直逼九宫'],
+      [3,0,3,1,'将4进1','黑将被迫上浮避险'],
+      [6,0,6,1,'车三退一','红车顺手再砍黑7路炮！'],
+      [3,1,3,2,'将4进1','黑将登三楼进退维谷'],
+      [6,1,4,1,'车三平五','红车砍中士锁死胜局！', true]
+    ]
+  }
+];
+
 const auditoriumElders = {
   chessTable: null,
   cardTable: null,
@@ -180,8 +253,17 @@ const auditoriumElders = {
   chessSpectators: [],
   cardPlayers: [],
   cardSpectators: [],
+  chessGameIdx: 0,
+  chessStepIdx: 0,        // 已走步数 0..moves.length
+  chessAnimT: 1,          // 当前走子弧线动画进度 0..1
+  chessAnimPiece: null,
+  chessAnimFrom: null,
+  chessAnimTo: null,
   chessMoveTimer: 0,
   chessTurn: 0,
+  chessPaused: false,
+  chessResetHold: 0,
+  chessLastMove: null,
   cardMoveTimer: 0,
   cardTurn: 0
 };
@@ -873,9 +955,14 @@ function initSoccerMatch(W) {
   agentGroup.add(burst);
   soccerState.goalBurst = burst;
 
+  const saveBurst = buildGoalBurstEffect(0x4fd1ff);
+  agentGroup.add(saveBurst);
+  soccerState.saveBurst = saveBurst;
+
   // 初始由红队开球进攻东门
   soccerState.attackTeam = 'red';
   soccerState.phase = 'dribble';
+  soccerState.shotOutcome = 'goal';
   soccerState.passCount = 0;
   soccerState.carrier = soccerState.players.find((p) => p.team === 'red' && p.role === 'mid') || soccerState.players[5];
   soccerState.receiver = null;
@@ -891,7 +978,7 @@ function updateSoccerMatch(dt, elapsed) {
   const atkField = soccerState.players.filter((p) => p.team === soccerState.attackTeam && !p.isKeeper);
   const atkFwds = atkField.filter((p) => p.role === 'fwd');
 
-  // 1) 攻防转换 -> 推进配合 -> 禁区爆射入网 -> 庆祝换边 状态机
+  // 1) 攻防转换一次 -> 配合推进 -> 起脚射门（严格 30% 进球 / 50% 门将神勇飞扑扑救 / 20% 砸中门柱弹出）-> 立即攻防转换！
   if (soccerState.phase === 'dribble') {
     const c = soccerState.carrier || atkField[0];
     const dirX = Math.sin(c.mesh.rotation.y);
@@ -908,7 +995,6 @@ function updateSoccerMatch(dt, elapsed) {
     const distToGoal = Math.abs(targetGoal.x - c.mesh.position.x);
     if (soccerState.phaseTimer <= 0) {
       if (soccerState.passCount < 2 && distToGoal > 16) {
-        // 向前直塞传球给插上的进攻队友！
         const candidates = soccerState.passCount === 0
           ? atkField.filter((p) => p !== c && p.role !== 'def')
           : atkFwds.filter((p) => p !== c);
@@ -921,19 +1007,34 @@ function updateSoccerMatch(dt, elapsed) {
         const leadZ = Math.max(b.minZ + 3, Math.min(b.maxZ - 3, rec.mesh.position.z * 0.7 + b.cz * 0.3));
         soccerState.ballTarget.set(leadX, 0.42, leadZ);
         soccerState.passT = 0;
-        soccerState.passDur = Math.max(0.65, Math.min(1.25, soccerState.ballStart.distanceTo(soccerState.ballTarget) / 22));
+        soccerState.passDur = Math.max(0.65, Math.min(1.2, soccerState.ballStart.distanceTo(soccerState.ballTarget) / 22));
         soccerState.phase = 'pass';
         soccerState.passCount++;
       } else {
-        // 突入禁区前沿，起脚劲射直挂球门死角！
+        // 突入禁区前沿，起脚劲射！按 30% 进球 / 50% 门将扑救 / 20% 砸柱弹出 随机决出悬念
         soccerState.shooter = c;
         soccerState.ballStart.copy(soccerState.ballPos);
+        const roll = Math.random();
         const cornerSign = Math.random() < 0.5 ? -1 : 1;
-        soccerState.goalCornerZ = b.cz + cornerSign * (1.2 + Math.random() * 1.1);
-        soccerState.keeperDiveDir = -cornerSign; // 守门员向反侧或差一步飞身鱼跃扑救
-        soccerState.ballTarget.set(targetGoal.x, 1.35 + Math.random() * 0.55, soccerState.goalCornerZ);
+        if (roll < 0.30) {
+          soccerState.shotOutcome = 'goal';
+          soccerState.goalCornerZ = b.cz + cornerSign * (1.25 + Math.random() * 1.0);
+          soccerState.keeperDiveDir = -cornerSign; // 守门员扑反方向，目送入网
+          soccerState.ballTarget.set(targetGoal.x, 1.35 + Math.random() * 0.5, soccerState.goalCornerZ);
+        } else if (roll < 0.80) {
+          soccerState.shotOutcome = 'saved';
+          soccerState.goalCornerZ = b.cz + cornerSign * (1.1 + Math.random() * 1.15);
+          soccerState.keeperDiveDir = cornerSign;  // 守门员精准预判同侧飞身鱼跃扑救！
+          // 在门线前 1.2m 被守门员一掌扑出
+          soccerState.ballTarget.set(targetGoal.x - atkDir * 1.35, 1.25 + Math.random() * 0.45, soccerState.goalCornerZ);
+        } else {
+          soccerState.shotOutcome = 'post';
+          soccerState.goalCornerZ = b.cz + cornerSign * 2.95; // 精准砸中门柱！
+          soccerState.keeperDiveDir = cornerSign;
+          soccerState.ballTarget.set(targetGoal.x - atkDir * 0.55, 1.7 + Math.random() * 0.5, soccerState.goalCornerZ);
+        }
         soccerState.passT = 0;
-        soccerState.passDur = Math.max(0.55, Math.min(0.95, soccerState.ballStart.distanceTo(soccerState.ballTarget) / 30));
+        soccerState.passDur = Math.max(0.52, Math.min(0.92, soccerState.ballStart.distanceTo(soccerState.ballTarget) / 30));
         soccerState.phase = 'shoot';
       }
     }
@@ -944,11 +1045,11 @@ function updateSoccerMatch(dt, elapsed) {
       soccerState.ball.position.copy(soccerState.ballPos);
       soccerState.carrier = soccerState.receiver || atkFwds[0];
       soccerState.phase = 'dribble';
-      soccerState.phaseTimer = soccerState.passCount >= 2 ? 1.15 : 0.95;
+      soccerState.phaseTimer = soccerState.passCount >= 2 ? 1.05 : 0.9;
     } else {
       const t = soccerState.passT;
       soccerState.ballPos.lerpVectors(soccerState.ballStart, soccerState.ballTarget, t);
-      soccerState.ballPos.y = 0.42 + Math.sin(t * Math.PI) * 1.55;
+      soccerState.ballPos.y = 0.42 + Math.sin(t * Math.PI) * 1.5;
       soccerState.ball.position.copy(soccerState.ballPos);
       soccerState.ball.rotation.x += dt * 10;
       soccerState.ball.rotation.z += dt * 6;
@@ -956,33 +1057,82 @@ function updateSoccerMatch(dt, elapsed) {
   } else if (soccerState.phase === 'shoot') {
     soccerState.passT += dt / soccerState.passDur;
     if (soccerState.passT >= 1) {
-      // ⚽ 球进了！！落网并触发金色闪光与全队欢呼
-      soccerState.ballPos.set(targetGoal.x, 0.55, soccerState.goalCornerZ);
-      soccerState.ball.position.copy(soccerState.ballPos);
-      if (soccerState.goalBurst) {
-        soccerState.goalBurst.position.set(targetGoal.x - atkDir * 0.8, 1.4, soccerState.goalCornerZ);
+      if (soccerState.shotOutcome === 'goal') {
+        // ⚽ 30% 球进了！滚网 + 金色闪光 + 全队欢呼
+        soccerState.ballPos.set(targetGoal.x, 0.55, soccerState.goalCornerZ);
+        soccerState.ball.position.copy(soccerState.ballPos);
+        if (soccerState.goalBurst) {
+          soccerState.goalBurst.position.set(targetGoal.x - atkDir * 0.8, 1.4, soccerState.goalCornerZ);
+        }
+        soccerState.phase = 'celebrate';
+        soccerState.phaseTimer = 1.85;
+      } else {
+        // 🧤 守门员神勇扑救弹出 / 砸中立柱弹飞！触发冰蓝扑救特效并斜向弹开
+        soccerState.reboundStart.copy(soccerState.ballTarget);
+        const sideKick = (soccerState.goalCornerZ >= b.cz ? 1 : -1) * (4.8 + Math.random() * 4.5);
+        soccerState.reboundEnd.set(
+          Math.max(b.minX + 4, Math.min(b.maxX - 4, targetGoal.x - atkDir * (9 + Math.random() * 6))),
+          0.42,
+          Math.max(b.minZ + 2, Math.min(b.maxZ - 2, soccerState.goalCornerZ + sideKick))
+        );
+        if (soccerState.saveBurst) {
+          soccerState.saveBurst.position.copy(soccerState.ballTarget);
+        }
+        soccerState.passT = 0;
+        soccerState.passDur = 0.85;
+        soccerState.phase = 'deflect';
       }
-      soccerState.phase = 'celebrate';
-      soccerState.phaseTimer = 1.85;
     } else {
       const t = soccerState.passT;
       soccerState.ballPos.lerpVectors(soccerState.ballStart, soccerState.ballTarget, t);
-      soccerState.ballPos.y += Math.sin(t * Math.PI) * 1.35;
+      soccerState.ballPos.y += Math.sin(t * Math.PI) * 1.3;
       soccerState.ball.position.copy(soccerState.ballPos);
       soccerState.ball.rotation.x += dt * 18;
       soccerState.ball.rotation.z += dt * 12;
+    }
+  } else if (soccerState.phase === 'deflect') {
+    // 扑救/击柱后的弹飞轨迹 + 冰蓝扑救光环 -> 防守方得球立刻攻防转换反击！
+    soccerState.passT += dt / soccerState.passDur;
+    updateGoalBurst(soccerState.saveBurst, Math.min(1, soccerState.passT * 1.35));
+    if (soccerState.passT >= 1) {
+      updateGoalBurst(soccerState.saveBurst, 1);
+      soccerState.attackTeam = soccerState.attackTeam === 'red' ? 'blue' : 'red';
+      soccerState.phase = 'dribble';
+      soccerState.passCount = 0;
+      const newAtkPlayers = soccerState.players.filter((p) => p.team === soccerState.attackTeam && !p.isKeeper);
+      // 由离落点最近的反击方后卫/中场接球发动快攻！
+      let nearest = newAtkPlayers[0], bestD = Infinity;
+      for (const p of newAtkPlayers) {
+        const d = Math.hypot(p.mesh.position.x - soccerState.reboundEnd.x, p.mesh.position.z - soccerState.reboundEnd.z);
+        if (d < bestD) { bestD = d; nearest = p; }
+      }
+      soccerState.carrier = nearest;
+      soccerState.receiver = null;
+      soccerState.shooter = null;
+      soccerState.phaseTimer = 1.05;
+      soccerState.ballPos.copy(soccerState.reboundEnd);
+      soccerState.ball.position.copy(soccerState.ballPos);
+      if (nearest) {
+        nearest.mesh.position.set(soccerState.reboundEnd.x, 0, soccerState.reboundEnd.z);
+      }
+    } else {
+      const t = soccerState.passT;
+      soccerState.ballPos.lerpVectors(soccerState.reboundStart, soccerState.reboundEnd, t);
+      soccerState.ballPos.y = 0.42 + Math.sin(t * Math.PI) * (soccerState.shotOutcome === 'post' ? 2.6 : 1.9);
+      soccerState.ball.position.copy(soccerState.ballPos);
+      soccerState.ball.rotation.x -= dt * 14;
+      soccerState.ball.rotation.z += dt * 10;
     }
   } else if (soccerState.phase === 'celebrate') {
     soccerState.phaseTimer -= dt;
     const progress = 1 - Math.max(0, soccerState.phaseTimer) / 1.85;
     updateGoalBurst(soccerState.goalBurst, Math.min(1, progress * 1.35));
-    // 足球在球网内微微弹跳滚停
     const netBounce = Math.abs(Math.sin(progress * Math.PI * 3)) * Math.max(0, 1 - progress * 1.8) * 0.65;
     soccerState.ball.position.set(targetGoal.x, 0.42 + netBounce, soccerState.goalCornerZ);
 
     if (soccerState.phaseTimer <= 0) {
       updateGoalBurst(soccerState.goalBurst, 1);
-      // 中圈开球！攻防转换，轮到另一队进攻并设法进球
+      // 中圈开球！攻防转换，轮到另一队进攻
       soccerState.attackTeam = soccerState.attackTeam === 'red' ? 'blue' : 'red';
       soccerState.phase = 'dribble';
       soccerState.passCount = 0;
@@ -1000,7 +1150,7 @@ function updateSoccerMatch(dt, elapsed) {
     }
   }
 
-  // 2) 驱动 20 名球员跑位、冲刺带球、守门员飞身侧扑与进球欢呼！
+  // 2) 驱动 20 名球员跑位、冲刺带球、守门员飞身侧扑与扑救振臂/进球欢呼！
   const bp = soccerState.ballPos;
   let closestDef = null, minDefD = Infinity;
   for (const p of soccerState.players) {
@@ -1013,7 +1163,6 @@ function updateSoccerMatch(dt, elapsed) {
     const isOffense = p.team === soccerState.attackTeam;
     const isDefendingGk = p.isKeeper && !isOffense;
 
-    // 进球庆祝阶段：进攻方欢呼蹦跳、失球门将起身
     if (soccerState.phase === 'celebrate') {
       p.mesh.rotation.z = 0;
       if (isOffense) {
@@ -1046,29 +1195,30 @@ function updateSoccerMatch(dt, elapsed) {
     let tx, tz;
     if (p.isKeeper) {
       tx = p.homeX;
-      if (isDefendingGk && soccerState.phase === 'shoot') {
-        // 守门员飞身鱼跃侧扑！
-        const diveT = Math.min(1, soccerState.passT * 1.25);
-        tz = b.cz + soccerState.keeperDiveDir * diveT * 2.5;
-        p.mesh.position.y = Math.sin(diveT * Math.PI) * 0.55;
-        p.mesh.rotation.z = -soccerState.keeperDiveDir * diveT * 0.85;
+      if (isDefendingGk && (soccerState.phase === 'shoot' || soccerState.phase === 'deflect')) {
+        // 守门员全力鱼跃飞扑扑救！扑救成功时身体水平飞出托球随后起身振臂
+        const isDeflect = soccerState.phase === 'deflect';
+        const diveT = isDeflect ? Math.max(0, 1 - soccerState.passT * 1.4) : Math.min(1, soccerState.passT * 1.25);
+        tz = b.cz + soccerState.keeperDiveDir * diveT * (soccerState.shotOutcome === 'saved' ? 2.15 : 2.5);
+        p.mesh.position.y = Math.sin(diveT * Math.PI) * 0.65;
+        p.mesh.rotation.z = -soccerState.keeperDiveDir * diveT * 1.05;
+        if (p.mesh.userData.armL && p.mesh.userData.armR) {
+          p.mesh.userData.armL.rotation.x = -2.5;
+          p.mesh.userData.armR.rotation.x = -2.5;
+        }
       } else {
         tz = b.cz + Math.max(-2.8, Math.min(2.8, (bp.z - b.cz) * 0.55));
       }
     } else if (p === soccerState.carrier && soccerState.phase === 'dribble') {
-      // 持球进攻队员带球高速冲向对方禁区射门点！
       tx = targetGoal.x - atkDir * (soccerState.passCount >= 2 ? 10.5 : 18.0);
       tz = b.cz + Math.sin(elapsed * 1.6 + p.phase) * 4.5;
     } else if (p === soccerState.receiver && soccerState.phase === 'pass') {
-      // 接球队员冲刺迎接传球
       tx = soccerState.ballTarget.x;
       tz = soccerState.ballTarget.z;
     } else if (p === closestDef) {
-      // 最近防守队员积极逼抢持球人
       tx = bp.x + atkDir * 2.0;
       tz = bp.z;
     } else {
-      // 全队阵型整体压上进攻 / 退防保护
       const shiftX = atkDir * (isOffense ? 11.0 : 5.5) + (bp.x - b.cx) * 0.35;
       tx = p.homeX + shiftX + Math.sin(elapsed * 1.2 + p.phase) * 2.2;
       tz = p.homeZ + (bp.z - b.cz) * 0.32 + Math.cos(elapsed * 1.1 + p.phase) * 2.0;
@@ -1175,6 +1325,8 @@ function initBasketballMatches(W) {
 
     const burst = buildGoalBurstEffect(0xffaa33);
     agentGroup.add(burst);
+    const blockBurst = buildGoalBurstEffect(0x4fd1ff);
+    agentGroup.add(blockBurst);
 
     basketballCourtsState.push({
       bounds: { minX: pMin.x, maxX: pMax.x, minZ: pMin.z, maxZ: pMax.z, cx, cz, cw, ch },
@@ -1183,15 +1335,20 @@ function initBasketballMatches(W) {
       players,
       ball,
       goalBurst: burst,
+      blockBurst,
       attackTeam: cIdx % 2, // 0 攻北筐(-Z)，1 攻南筐(+Z)
       carrierIdx: cIdx % 2 === 0 ? 0 : 5,
-      mode: 'dribble',      // 'dribble' | 'pass' | 'shoot_arc' | 'swish_drop' | 'celebrate'
+      blockerIdx: cIdx % 2 === 0 ? 5 : 0,
+      mode: 'dribble',      // 'dribble' | 'pass' | 'shoot_arc' | 'swish_drop' | 'block_deflect' | 'rim_bounce' | 'celebrate'
+      shotOutcome: 'swish', // 'swish'(30%进球) | 'blocked'(35%霸气大帽) | 'rim_bounce'(35%砸筐打铁)
       passCount: 0,
       timer: 0.9 + cIdx * 0.35,
       flightT: 0,
       flightDur: 0.75,
       flightStart: new THREE.Vector3(cx, 1.2, cz),
       flightEnd: new THREE.Vector3(cx, 1.2, cz),
+      reboundStart: new THREE.Vector3(cx, 2.5, cz),
+      reboundEnd: new THREE.Vector3(cx, 0.36, cz),
       activeHoop: cIdx % 2 === 0 ? hoopNorth : hoopSouth,
       nextCarrierIdx: 0
     });
@@ -1204,7 +1361,7 @@ function updateBasketballMatches(dt, elapsed) {
     const atkDir = st.attackTeam === 0 ? -1 : 1; // -1 攻北筐，+1 攻南筐
     const targetHoop = st.attackTeam === 0 ? st.hoopNorth : st.hoopSouth;
 
-    // 1) 更新 10 名球员的 5v5 半场攻防跑位、起跳投篮与进球击掌庆祝
+    // 1) 更新 10 名球员的 5v5 攻防跑位、起跳投篮、防守高跳追身大帽盖帽与庆祝
     st.players.forEach((p, idx) => {
       const isOffense = p.team === st.attackTeam;
 
@@ -1231,10 +1388,18 @@ function updateBasketballMatches(dt, elapsed) {
       let tx = b.cx + spreadX + Math.sin(elapsed * 1.45 + p.phase) * 1.15;
       let tz = b.cz + baseZOffset * 0.36 + spreadZ + Math.cos(elapsed * 1.3 + p.phase) * 1.05;
 
-      // 控球者压向三分弧或禁区准备投篮！
+      // 控球者压向三分弧/篮下准备出手
       if (idx === st.carrierIdx && st.mode === 'dribble') {
         tx = b.cx + Math.sin(elapsed * 1.3 + p.phase) * (b.cw * 0.24);
         tz = b.cz + atkDir * (b.ch * (st.passCount >= 1 ? 0.30 : 0.16));
+      }
+      // 盖帽防守手积极紧逼到射手身前准备封盖！
+      if (idx === st.blockerIdx && (st.mode === 'dribble' || st.mode === 'shoot_arc')) {
+        const shooter = st.players[st.carrierIdx];
+        if (shooter) {
+          tx = shooter.mesh.position.x + (targetHoop.x - shooter.mesh.position.x) * 0.24;
+          tz = shooter.mesh.position.z + (targetHoop.z - shooter.mesh.position.z) * 0.24;
+        }
       }
 
       tx = Math.max(b.minX + 0.75, Math.min(b.maxX - 0.75, tx));
@@ -1244,7 +1409,7 @@ function updateBasketballMatches(dt, elapsed) {
       const dz = tz - p.mesh.position.z;
       const dist = Math.hypot(dx, dz);
       if (dist > 0.2) {
-        const step = Math.min(dist, p.speed * dt);
+        const step = Math.min(dist, p.speed * (idx === st.blockerIdx ? 1.25 : 1.0) * dt);
         p.mesh.position.x += (dx / dist) * step;
         p.mesh.position.z += (dz / dist) * step;
         p.mesh.rotation.y = Math.atan2(dx, dz);
@@ -1257,12 +1422,19 @@ function updateBasketballMatches(dt, elapsed) {
         p.mesh.userData.legR.rotation.x = 0;
       }
 
-      // 投篮瞬间高高起跳 + 举起双臂出手！
+      // 射手起跳投篮 vs 防守者纵身跃起送上血帽封盖！
       if (idx === st.carrierIdx && st.mode === 'shoot_arc' && st.flightT < 0.42) {
         p.mesh.rotation.y = Math.atan2(targetHoop.x - p.mesh.position.x, targetHoop.z - p.mesh.position.z);
-        p.mesh.position.y = Math.sin((st.flightT / 0.42) * Math.PI) * 0.85;
+        p.mesh.position.y = Math.sin((st.flightT / 0.42) * Math.PI) * 0.82;
         p.mesh.userData.armL.rotation.x = -2.55;
         p.mesh.userData.armR.rotation.x = -2.55;
+      } else if (idx === st.blockerIdx && ((st.mode === 'shoot_arc' && st.flightT < 0.48) || (st.mode === 'block_deflect' && st.flightT < 0.45))) {
+        const shooter = st.players[st.carrierIdx];
+        if (shooter) p.mesh.rotation.y = Math.atan2(shooter.mesh.position.x - p.mesh.position.x, shooter.mesh.position.z - p.mesh.position.z);
+        const jumpP = st.mode === 'shoot_arc' ? Math.min(1, st.flightT / 0.36) : Math.max(0, 1 - st.flightT / 0.45);
+        p.mesh.position.y = Math.sin(jumpP * Math.PI * 0.5) * (st.shotOutcome === 'blocked' ? 1.08 : 0.72);
+        p.mesh.userData.armL.rotation.x = -2.85;
+        p.mesh.userData.armR.rotation.x = -2.85;
       } else {
         p.mesh.position.y = 0;
         const armRaise = !isOffense ? -1.15 + Math.sin(elapsed * 4 + p.phase) * 0.25 : -0.45;
@@ -1271,7 +1443,7 @@ function updateBasketballMatches(dt, elapsed) {
       }
     });
 
-    // 2) 攻防转换必投篮空心入网状态机：运球推进 -> 1次快传 -> 高抛物线投篮 -> 穿过篮圈落网弹地 -> 换边反击
+    // 2) 攻防转换一次 -> 运球推进 + 传球 -> 起跳投篮（严格 30% 进球 / 35% 追身大帽 / 35% 砸筐打铁抢板）-> 立即攻防转换！
     const carrier = st.players[st.carrierIdx];
     if (st.mode === 'dribble') {
       const bounce = Math.abs(Math.sin(elapsed * 9.5 + st.carrierIdx)) * 1.05;
@@ -1287,21 +1459,32 @@ function updateBasketballMatches(dt, elapsed) {
         st.flightStart.copy(st.ball.position);
         st.flightT = 0;
         if (st.passCount < 1) {
-          // 必有一次配合传球给前插队友
           st.mode = 'pass';
           st.flightDur = 0.52;
           const baseIdx = st.attackTeam === 0 ? 0 : 5;
-          let nextIdx = baseIdx + ((st.carrierIdx - baseIdx + 1 + Math.floor(Math.random() * 4)) % 5);
+          const nextIdx = baseIdx + ((st.carrierIdx - baseIdx + 1 + Math.floor(Math.random() * 4)) % 5);
           st.nextCarrierIdx = nextIdx;
           const mate = st.players[nextIdx];
           st.flightEnd.set(mate.mesh.position.x, 1.35, mate.mesh.position.z);
           st.passCount++;
         } else {
-          // 每次攻防必起跳投篮、精准空心入筐！
-          st.mode = 'shoot_arc';
-          st.flightDur = 0.92;
+          // 选出最近防守队员作为本回合封盖大帽手
+          const defBase = st.attackTeam === 0 ? 5 : 0;
+          let bestDef = defBase, bestD = Infinity;
+          for (let k = defBase; k < defBase + 5; k++) {
+            const dp = st.players[k];
+            const d = Math.hypot(dp.mesh.position.x - carrier.mesh.position.x, dp.mesh.position.z - carrier.mesh.position.z);
+            if (d < bestD) { bestD = d; bestDef = k; }
+          }
+          st.blockerIdx = bestDef;
           st.activeHoop = targetHoop;
-          st.flightEnd.set(targetHoop.x, targetHoop.y + 0.18, targetHoop.z);
+          // 严格 30% 进球 / 35% 霸气大帽扇飞 / 35% 砸筐打铁抢板
+          const roll = Math.random();
+          st.shotOutcome = roll < 0.30 ? 'swish' : (roll < 0.65 ? 'blocked' : 'rim_bounce');
+          st.mode = 'shoot_arc';
+          st.flightDur = 0.90;
+          const rimJitterX = st.shotOutcome === 'rim_bounce' ? (Math.random() < 0.5 ? -0.36 : 0.36) : 0;
+          st.flightEnd.set(targetHoop.x + rimJitterX, targetHoop.y + 0.18, targetHoop.z);
         }
       }
     } else if (st.mode === 'pass') {
@@ -1309,7 +1492,7 @@ function updateBasketballMatches(dt, elapsed) {
       if (st.flightT >= 1) {
         st.carrierIdx = st.nextCarrierIdx;
         st.mode = 'dribble';
-        st.timer = 0.95 + Math.random() * 0.55;
+        st.timer = 0.95 + Math.random() * 0.5;
       } else {
         st.ball.position.lerpVectors(st.flightStart, st.flightEnd, st.flightT);
         st.ball.position.y += Math.sin(st.flightT * Math.PI) * 1.25;
@@ -1317,17 +1500,44 @@ function updateBasketballMatches(dt, elapsed) {
       }
     } else if (st.mode === 'shoot_arc') {
       st.flightT += dt / st.flightDur;
-      if (st.flightT >= 1) {
-        // 🏀 篮球精准飞入篮圈，进入垂直空心刷网坠落！
-        st.mode = 'swish_drop';
+      // 🖐️ 35% 霸气大帽！当球飞到出手上升段 t >= 0.34 时被高跳防守队员一巴掌扇飞！
+      if (st.shotOutcome === 'blocked' && st.flightT >= 0.34) {
+        st.reboundStart.copy(st.ball.position);
+        const sideDir = Math.random() < 0.5 ? -1 : 1;
+        st.reboundEnd.set(
+          Math.max(b.minX + 0.9, Math.min(b.maxX - 0.9, st.ball.position.x + sideDir * (3.2 + Math.random() * 2.2))),
+          0.36,
+          Math.max(b.minZ + 1.2, Math.min(b.maxZ - 1.2, st.ball.position.z - atkDir * (3.8 + Math.random() * 2.8)))
+        );
+        if (st.blockBurst) {
+          st.blockBurst.position.copy(st.ball.position);
+        }
+        st.mode = 'block_deflect';
         st.flightT = 0;
-        st.flightDur = 0.58;
-        if (st.goalBurst) {
-          st.goalBurst.position.set(st.activeHoop.x, st.activeHoop.y - 0.15, st.activeHoop.z);
+        st.flightDur = 0.72;
+      } else if (st.flightT >= 1) {
+        if (st.shotOutcome === 'swish') {
+          // 🏀 30% 空心入网！垂直刷网坠落 + 金色光环
+          st.mode = 'swish_drop';
+          st.flightT = 0;
+          st.flightDur = 0.58;
+          if (st.goalBurst) {
+            st.goalBurst.position.set(st.activeHoop.x, st.activeHoop.y - 0.15, st.activeHoop.z);
+          }
+        } else {
+          // 🧱 35% 投篮砸筐打铁弹出！向篮下外侧弹飞由防守抢篮板
+          st.reboundStart.copy(st.flightEnd);
+          st.reboundEnd.set(
+            Math.max(b.minX + 0.9, Math.min(b.maxX - 0.9, st.activeHoop.x + (Math.random() - 0.5) * 4.6)),
+            0.36,
+            Math.max(b.minZ + 1.2, Math.min(b.maxZ - 1.2, st.activeHoop.z - atkDir * (2.6 + Math.random() * 2.5)))
+          );
+          st.mode = 'rim_bounce';
+          st.flightT = 0;
+          st.flightDur = 0.68;
         }
       } else {
         st.ball.position.lerpVectors(st.flightStart, st.flightEnd, st.flightT);
-        // 经典高弧线抛物线投篮轨迹
         st.ball.position.y += Math.sin(st.flightT * Math.PI) * 2.85;
         st.ball.rotation.x += dt * 13;
       }
@@ -1339,7 +1549,6 @@ function updateBasketballMatches(dt, elapsed) {
         st.mode = 'celebrate';
         st.timer = 0.85;
       } else {
-        // 穿过篮圈垂直落网并在地板轻弹一次
         const t = st.flightT;
         let y;
         if (t < 0.65) {
@@ -1352,15 +1561,33 @@ function updateBasketballMatches(dt, elapsed) {
         st.ball.position.set(st.activeHoop.x, y, st.activeHoop.z);
         st.ball.rotation.x += dt * 6;
       }
-    } else if (st.mode === 'celebrate') {
-      st.timer -= dt;
-      if (st.timer <= 0) {
-        // 攻防转换！对方底线接球发动新一轮反击投篮进球
+    } else if (st.mode === 'block_deflect' || st.mode === 'rim_bounce') {
+      st.flightT += dt / st.flightDur;
+      if (st.mode === 'block_deflect') updateGoalBurst(st.blockBurst, Math.min(1, st.flightT * 1.4));
+      if (st.flightT >= 1) {
+        updateGoalBurst(st.blockBurst, 1);
+        // 攻防转换！防守方收下盖帽球 / 保护下后场篮板立即发动反击！
         st.attackTeam = 1 - st.attackTeam;
         st.passCount = 0;
         st.carrierIdx = st.attackTeam === 0 ? Math.floor(Math.random() * 5) : 5 + Math.floor(Math.random() * 5);
         st.mode = 'dribble';
-        st.timer = 1.15 + Math.random() * 0.5;
+        st.timer = 1.05 + Math.random() * 0.45;
+      } else {
+        const t = st.flightT;
+        st.ball.position.lerpVectors(st.reboundStart, st.reboundEnd, t);
+        st.ball.position.y = Math.max(0.36, st.ball.position.y + Math.sin(t * Math.PI) * (st.mode === 'block_deflect' ? 1.45 : 1.75));
+        st.ball.rotation.x -= dt * 15;
+        st.ball.rotation.z += dt * 9;
+      }
+    } else if (st.mode === 'celebrate') {
+      st.timer -= dt;
+      if (st.timer <= 0) {
+        // 进球后底线发球，攻防转换！
+        st.attackTeam = 1 - st.attackTeam;
+        st.passCount = 0;
+        st.carrierIdx = st.attackTeam === 0 ? Math.floor(Math.random() * 5) : 5 + Math.floor(Math.random() * 5);
+        st.mode = 'dribble';
+        st.timer = 1.15 + Math.random() * 0.45;
       }
     }
   }
@@ -2774,64 +3001,281 @@ function initAuditoriumElders(W) {
 
   auditoriumElders.chessMoveTimer = 0;
   auditoriumElders.chessTurn = 0;
+  auditoriumElders.chessStepIdx = 0;
+  auditoriumElders.chessAnimT = 1;
+  auditoriumElders.chessAnimPiece = null;
+  auditoriumElders.chessResetHold = 0;
+  auditoriumElders.chessLastMove = null;
   auditoriumElders.cardMoveTimer = 0;
   auditoriumElders.cardTurn = 0;
+  syncChessBoardToStep(auditoriumElders.chessGameIdx, 0, false);
+}
+
+/**
+ * 将 3D 象棋桌 32 枚汉字棋子与 2D 实时观战棋盘精确同步到指定名局的第 stepCount 步
+ */
+function syncChessBoardToStep(gameIdx, stepCount, animateLast = false) {
+  auditoriumElders.chessGameIdx = gameIdx % CHESS_GAMES.length;
+  const game = CHESS_GAMES[auditoriumElders.chessGameIdx];
+  const clamped = Math.max(0, Math.min(game.moves.length, stepCount));
+  auditoriumElders.chessStepIdx = clamped;
+  auditoriumElders.chessTurn = clamped % 2; // 0 红方(西), 1 黑方(东)
+  auditoriumElders.chessAnimPiece = null;
+  auditoriumElders.chessAnimT = 1;
+  auditoriumElders.chessLastMove = clamped > 0 ? game.moves[clamped - 1] : null;
+
+  const tbl = auditoriumElders.chessTable;
+  if (tbl && tbl.userData && tbl.userData.pieces) {
+    const { pieces, boardToLocal, captureSlotLocal } = tbl.userData;
+    // 复原 32 子初始状态
+    const grid = Array.from({ length: 10 }, () => Array(9).fill(null));
+    pieces.forEach((p) => {
+      p.col = p.initCol;
+      p.row = p.initRow;
+      p.captured = false;
+      grid[p.row][p.col] = p;
+    });
+    let capRed = 0, capBlk = 0;
+    let movedPiece = null, prevPos = null, dstPos = null;
+
+    for (let i = 0; i < clamped; i++) {
+      const [c1, r1, c2, r2] = game.moves[i];
+      const mover = grid[r1][c1];
+      const victim = grid[r2][c2];
+      if (victim) {
+        victim.captured = true;
+        const slot = captureSlotLocal(victim.side, victim.side === 'r' ? capRed++ : capBlk++);
+        victim.mesh.position.set(slot.x, slot.y, slot.z);
+      }
+      if (mover) {
+        if (animateLast && i === clamped - 1) {
+          movedPiece = mover;
+          prevPos = boardToLocal(c1, r1);
+          dstPos = boardToLocal(c2, r2);
+        }
+        grid[r1][c1] = null;
+        grid[r2][c2] = mover;
+        mover.col = c2;
+        mover.row = r2;
+      }
+    }
+    pieces.forEach((p) => {
+      if (!p.captured && p !== movedPiece) {
+        const pos = boardToLocal(p.col, p.row);
+        p.mesh.position.set(pos.x, pos.y, pos.z);
+      }
+    });
+    if (movedPiece && prevPos && dstPos) {
+      auditoriumElders.chessAnimPiece = movedPiece;
+      auditoriumElders.chessAnimFrom = prevPos;
+      auditoriumElders.chessAnimTo = dstPos;
+      auditoriumElders.chessAnimT = 0;
+      movedPiece.mesh.position.set(prevPos.x, prevPos.y, prevPos.z);
+    }
+  }
+  renderChessViewer2D();
+}
+
+/**
+ * 渲染大礼堂象棋 2D 高清实时观战棋盘（仅在浮层展开时重绘，零额外开销）
+ */
+function renderChessViewer2D() {
+  const panel = document.getElementById('chessViewerPanel');
+  if (!panel || !panel.classList.contains('open')) return;
+  const canvas = document.getElementById('chessBoard2d');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const padX = 24, padY = 24;
+  const dx = (W - padX * 2) / 8;
+  const dy = (H - padY * 2) / 9;
+
+  // 1) 暖木色棋盘底与网格
+  ctx.fillStyle = '#e9c888';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#6c421f';
+  ctx.lineWidth = 2.4;
+  ctx.strokeRect(padX - 6, padY - 6, W - (padX - 6) * 2, H - (padY - 6) * 2);
+  ctx.lineWidth = 1.25;
+  for (let r = 0; r <= 9; r++) {
+    const y = padY + r * dy;
+    ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(W - padX, y); ctx.stroke();
+  }
+  for (let c = 0; c <= 8; c++) {
+    const x = padX + c * dx;
+    ctx.beginPath(); ctx.moveTo(x, padY); ctx.lineTo(x, padY + 4 * dy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, padY + 5 * dy); ctx.lineTo(x, padY + 9 * dy); ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(padX, padY + 4 * dy); ctx.lineTo(padX, padY + 5 * dy);
+  ctx.moveTo(W - padX, padY + 4 * dy); ctx.lineTo(W - padX, padY + 5 * dy);
+  ctx.stroke();
+  // 九宫斜线
+  [0, 7].forEach((r0) => {
+    ctx.beginPath();
+    ctx.moveTo(padX + 3 * dx, padY + r0 * dy); ctx.lineTo(padX + 5 * dx, padY + (r0 + 2) * dy);
+    ctx.moveTo(padX + 5 * dx, padY + r0 * dy); ctx.lineTo(padX + 3 * dx, padY + (r0 + 2) * dy);
+    ctx.stroke();
+  });
+  ctx.fillStyle = '#5c3416';
+  ctx.font = 'bold 18px "KaiTi", "STKaiti", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('楚 河', W * 0.30, padY + 4.5 * dy);
+  ctx.fillText('汉 界', W * 0.70, padY + 4.5 * dy);
+
+  // 2) 高亮最新一步起止位置与箭头轨迹
+  const lm = auditoriumElders.chessLastMove;
+  if (lm) {
+    const [c1, r1, c2, r2] = lm;
+    const x1 = padX + c1 * dx, y1 = padY + r1 * dy;
+    const x2 = padX + c2 * dx, y2 = padY + r2 * dy;
+    ctx.strokeStyle = 'rgba(202, 56, 38, 0.75)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(202, 56, 38, 0.25)';
+    ctx.beginPath(); ctx.arc(x1, y1, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#c83424';
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(x2 - 15, y2 - 15, 30, 30);
+  }
+
+  // 3) 绘制当前棋盘上所有未吃掉的 3D 同步汉字棋子
+  const tbl = auditoriumElders.chessTable;
+  if (tbl && tbl.userData && tbl.userData.pieces) {
+    for (const p of tbl.userData.pieces) {
+      if (p.captured) continue;
+      const x = padX + p.col * dx;
+      const y = padY + p.row * dy;
+      const r = 14.5;
+      ctx.save();
+      ctx.shadowColor = 'rgba(40, 22, 8, 0.32)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 2;
+      const g = ctx.createRadialGradient(x - 3, y - 3, 2, x, y, r);
+      g.addColorStop(0, '#faf0d2');
+      g.addColorStop(1, '#d9b574');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      const ink = p.side === 'r' ? '#b9241a' : '#1b2026';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(x, y, r - 2.4, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = ink;
+      ctx.font = 'bold 16px "KaiTi", "STKaiti", "SimSun", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.char, x, y + 1);
+    }
+  }
+
+  // 4) 更新中文记谱解说条与名局标题
+  const game = CHESS_GAMES[auditoriumElders.chessGameIdx];
+  const subEl = document.getElementById('cvGameSubtitle');
+  if (subEl) subEl.textContent = game.subtitle;
+  const banner = document.getElementById('cvMoveBanner');
+  if (banner) {
+    const step = auditoriumElders.chessStepIdx;
+    if (step === 0) {
+      banner.textContent = '开局摆阵 · 红方先手准备落子';
+      banner.classList.remove('is-check');
+    } else {
+      const sideLabel = step % 2 === 1 ? '红方' : '黑方';
+      const note = lm[4], comment = lm[5], isChk = !!lm[6];
+      banner.textContent = `第 ${step}/${game.moves.length} 步 · ${sideLabel}【${note}】${comment}`;
+      banner.classList.toggle('is-check', isChk);
+    }
+  }
+  document.querySelectorAll('.cv-game-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.chessGame) === auditoriumElders.chessGameIdx);
+  });
+  const ppBtn = document.getElementById('btnChessPlayPause');
+  if (ppBtn) ppBtn.textContent = auditoriumElders.chessPaused ? '▶ 继续' : '⏸ 暂停';
+}
+
+function openChessViewerPanel() {
+  const panel = document.getElementById('chessViewerPanel');
+  if (!panel) return;
+  panel.classList.add('open');
+  renderChessViewer2D();
+}
+
+function closeChessViewerPanel() {
+  const panel = document.getElementById('chessViewerPanel');
+  if (panel) panel.classList.remove('open');
 }
 
 function updateAuditoriumElders(dt, elapsed) {
-  // 1) 象棋桌：两位大爷轮流思考、伸手落子，桌面象棋子同步跳落！
+  // 1) 真实象棋名局：32 枚汉字棋子逐回合按古谱走子、吃子摆桌沿，东西两位大爷同步落子！
   if (auditoriumElders.chessTable) {
-    auditoriumElders.chessMoveTimer += dt;
-    const cycle = 2.6;
-    if (auditoriumElders.chessMoveTimer >= cycle) {
-      auditoriumElders.chessMoveTimer -= cycle;
-      auditoriumElders.chessTurn = 1 - auditoriumElders.chessTurn;
+    const game = CHESS_GAMES[auditoriumElders.chessGameIdx];
+    const stepInterval = 2.4;
+
+    if (!auditoriumElders.chessPaused) {
+      if (auditoriumElders.chessStepIdx >= game.moves.length) {
+        auditoriumElders.chessResetHold += dt;
+        if (auditoriumElders.chessResetHold >= 4.2) {
+          auditoriumElders.chessResetHold = 0;
+          syncChessBoardToStep((auditoriumElders.chessGameIdx + 1) % CHESS_GAMES.length, 0, false);
+        }
+      } else {
+        auditoriumElders.chessMoveTimer += dt;
+        if (auditoriumElders.chessMoveTimer >= stepInterval) {
+          auditoriumElders.chessMoveTimer -= stepInterval;
+          syncChessBoardToStep(auditoriumElders.chessGameIdx, auditoriumElders.chessStepIdx + 1, true);
+        }
+      }
     }
-    const p = auditoriumElders.chessMoveTimer / cycle; // 0..1
+
+    // 驱动刚走出的 3D 棋子平滑抬起划弧线精准落入目标交叉点
+    if (auditoriumElders.chessAnimPiece && auditoriumElders.chessAnimT < 1) {
+      auditoriumElders.chessAnimT = Math.min(1, auditoriumElders.chessAnimT + dt / 0.65);
+      const t = auditoriumElders.chessAnimT;
+      const ease = 0.5 - 0.5 * Math.cos(t * Math.PI);
+      const f = auditoriumElders.chessAnimFrom;
+      const to = auditoriumElders.chessAnimTo;
+      auditoriumElders.chessAnimPiece.mesh.position.set(
+        f.x + (to.x - f.x) * ease,
+        f.y + Math.sin(t * Math.PI) * 0.24,
+        f.z + (to.z - f.z) * ease
+      );
+    }
+
+    const moverSide = auditoriumElders.chessStepIdx > 0 ? (auditoriumElders.chessStepIdx - 1) % 2 : 0;
+    const isMovingNow = auditoriumElders.chessAnimT < 1;
 
     auditoriumElders.chessPlayers.forEach((cp, idx) => {
       const u = cp.mesh.userData;
-      const isTurn = idx === auditoriumElders.chessTurn;
-      u.headGroup.rotation.x = 0.24 + Math.sin(elapsed * 1.8 + cp.phase) * 0.06;
+      const isTurn = idx === moverSide;
+      u.headGroup.rotation.x = 0.26 + Math.sin(elapsed * 1.8 + cp.phase) * 0.05;
       u.headGroup.rotation.y = Math.sin(elapsed * 1.2 + cp.phase) * 0.14;
-      if (isTurn && p > 0.45 && p < 0.85) {
-        // 伸右手拈子果断落棋！
-        const moveP = Math.sin(((p - 0.45) / 0.40) * Math.PI);
-        u.armR.rotation.x = -0.65 - moveP * 0.72;
-        u.armL.rotation.x = -0.42;
+      if (isTurn && isMovingNow) {
+        const lift = Math.sin(auditoriumElders.chessAnimT * Math.PI);
+        u.armR.rotation.x = -0.68 - lift * 0.78;
+        u.armL.rotation.x = -0.44;
       } else {
-        // 托下巴 / 端坐思索
         u.armR.rotation.x = -0.58 + Math.sin(elapsed * 2.2 + cp.phase) * 0.08;
         u.armL.rotation.x = -0.48;
       }
     });
-
-    const ap = auditoriumElders.chessTable.userData.activePiece;
-    if (ap) {
-      const targetX = auditoriumElders.chessTurn === 0 ? 0.14 : -0.14;
-      const targetZ = auditoriumElders.chessTurn === 0 ? 0.06 : -0.06;
-      const lift = (p > 0.48 && p < 0.82) ? Math.sin(((p - 0.48) / 0.34) * Math.PI) * 0.22 : 0;
-      ap.position.x += (targetX - ap.position.x) * Math.min(1, dt * 6);
-      ap.position.z += (targetZ - ap.position.z) * Math.min(1, dt * 6);
-      ap.position.y = 0.935 + lift;
-    }
 
     auditoriumElders.chessSpectators.forEach((sp) => {
       const u = sp.mesh.userData;
       u.headGroup.rotation.x = 0.28 + Math.sin(elapsed * 2.1 + sp.phase) * 0.08;
       u.headGroup.rotation.y = Math.sin(elapsed * 1.5 + sp.phase) * 0.22;
       if (sp.role === 'backhands') {
-        // 经典老大爷背手微微前倾观棋
         u.armL.rotation.x = 0.48;
         u.armR.rotation.x = 0.48;
         u.armL.rotation.z = -0.25;
         u.armR.rotation.z = 0.25;
       } else if (sp.role === 'point') {
-        // 忍不住抬手指点棋盘支招
         u.armR.rotation.x = -0.95 + Math.sin(elapsed * 3.2 + sp.phase) * 0.24;
         u.armL.rotation.x = 0.35;
       } else {
-        // 右手摇蒲扇悠闲看棋
         u.armR.rotation.x = -0.75 + Math.sin(elapsed * 4.5 + sp.phase) * 0.25;
         u.armR.rotation.z = -0.18;
         u.armL.rotation.x = 0.32;
@@ -4401,7 +4845,17 @@ function handleCanvasDoubleActivate(clientX, clientY) {
     return;
   }
 
-  // 2) 鸟瞰模式下：双击玩家小物件或家庭标杆 -> 弹出详情与修改删除卡
+  // 2) 鸟瞰模式下：双击大礼堂门口象棋桌 -> 展开实时同步 2D 高清象棋观战棋盘
+  if (auditoriumElders.chessTable) {
+    const cHits = raycaster.intersectObjects([auditoriumElders.chessTable], true);
+    if (cHits.length > 0) {
+      openChessViewerPanel();
+      showToast('已展开大礼堂门口象棋实时观战棋盘，与 3D 桌面同步对弈');
+      return;
+    }
+  }
+
+  // 2.5) 鸟瞰模式下：双击玩家小物件或家庭标杆 -> 弹出详情与修改删除卡
   const uHits = raycaster.intersectObjects(ugcGroup.children, true);
   if (uHits.length > 0) {
     let obj = uHits[0].object;
@@ -4686,6 +5140,11 @@ function buildLandmarkBar() {
 
       clearSelection();
       flyTo(lm.cam, lm.look);
+      if (lm.id === 'lm_elders') {
+        openChessViewerPanel();
+      } else {
+        closeChessViewerPanel();
+      }
     });
 
     if (idx === 0) {
@@ -5527,6 +5986,40 @@ async function bootstrap() {
 
   const loading = document.getElementById('loadingMask');
   if (loading) loading.style.display = 'none';
+
+  // 绑定大礼堂门口「实时象棋观战棋盘」按钮事件（与 3D 桌面 32 枚汉字棋子实时联动）
+  document.getElementById('btnCloseChessViewer')?.addEventListener('click', closeChessViewerPanel);
+  document.getElementById('btnChessPlayPause')?.addEventListener('click', () => {
+    auditoriumElders.chessPaused = !auditoriumElders.chessPaused;
+    renderChessViewer2D();
+  });
+  document.getElementById('btnChessPrev')?.addEventListener('click', () => {
+    auditoriumElders.chessPaused = true;
+    auditoriumElders.chessMoveTimer = 0;
+    syncChessBoardToStep(auditoriumElders.chessGameIdx, auditoriumElders.chessStepIdx - 1, false);
+  });
+  document.getElementById('btnChessNext')?.addEventListener('click', () => {
+    const g = CHESS_GAMES[auditoriumElders.chessGameIdx];
+    auditoriumElders.chessMoveTimer = 0;
+    if (auditoriumElders.chessStepIdx < g.moves.length) {
+      syncChessBoardToStep(auditoriumElders.chessGameIdx, auditoriumElders.chessStepIdx + 1, true);
+    }
+  });
+  document.getElementById('btnChessReset')?.addEventListener('click', () => {
+    auditoriumElders.chessMoveTimer = 0;
+    auditoriumElders.chessResetHold = 0;
+    auditoriumElders.chessPaused = false;
+    syncChessBoardToStep(auditoriumElders.chessGameIdx, 0, false);
+  });
+  document.querySelectorAll('.cv-game-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.chessGame) || 0;
+      auditoriumElders.chessMoveTimer = 0;
+      auditoriumElders.chessResetHold = 0;
+      auditoriumElders.chessPaused = false;
+      syncChessBoardToStep(idx, 0, false);
+    });
+  });
 
   animate();
   // 3D 大院加载完毕后再后台流式自动循环播放口琴音乐（50% 音量，首屏零加载阻塞！）
