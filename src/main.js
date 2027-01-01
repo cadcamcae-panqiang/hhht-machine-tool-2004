@@ -4868,22 +4868,35 @@ function enterZenPreview() {
   if (audioPanelEl) audioPanelEl.classList.remove('open');
   memoryModal.classList.remove('open');
   ugcCtrl.closeDetail();
-  if (currentMode === 'ugc') setMode('orbit');
+  stopFollowRoamer(true);
+  if (currentMode !== 'orbit') setMode('orbit');
 
   document.body.classList.add('is-zen-preview');
   zenEnteredBrowserFs = false;
 
-  const docEl = document.documentElement;
-  const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.msRequestFullscreen;
-  if (req && !getNativeFullscreenEl()) {
-    try {
-      const p = req.call(docEl);
-      zenEnteredBrowserFs = true;
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => { zenEnteredBrowserFs = false; });
+  // 进入纯净全屏预览时，平滑切至「子弟小学」黄金视角（竖屏稍微拉远以完整呈现教学楼、操场与白杨树）
+  const isPortrait = window.innerHeight > window.innerWidth;
+  if (isPortrait) {
+    flyTo([186, 56, 14], [182, 4, -82]);
+  } else {
+    flyTo([185, 38, -14], [182, 4, -82]);
+  }
+
+  // 仅在桌面非触控大屏调用浏览器原生 requestFullscreen（避免手机浏览器强制翻转成横屏！）
+  const isMobileLike = isMobileOrWechat || isCoarsePointer || isCompactViewport();
+  if (!isMobileLike) {
+    const docEl = document.documentElement;
+    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.msRequestFullscreen;
+    if (req && !getNativeFullscreenEl()) {
+      try {
+        const p = req.call(docEl);
+        zenEnteredBrowserFs = true;
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => { zenEnteredBrowserFs = false; });
+        }
+      } catch {
+        zenEnteredBrowserFs = false;
       }
-    } catch {
-      zenEnteredBrowserFs = false;
     }
   }
   setTimeout(handleViewportResize, 80);
