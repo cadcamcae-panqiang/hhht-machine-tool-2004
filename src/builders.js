@@ -3783,3 +3783,393 @@ export function buildHomeMarker(item, worldSize) {
   g.add(pole, knob);
   return g;
 }
+
+/**
+ * 轻量级进球/空心入网庆祝闪光环（金色星点 + 扩散圆环）
+ */
+export function buildGoalBurstEffect(colorHex = 0xffcf48) {
+  const g = new THREE.Group();
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: colorHex,
+    transparent: true,
+    opacity: 0.9,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.62, 18), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  g.add(ring);
+
+  const sparks = [];
+  const sparkGeo = new THREE.OctahedronGeometry(0.16, 0);
+  for (let i = 0; i < 8; i++) {
+    const sm = new THREE.MeshBasicMaterial({
+      color: i % 2 === 0 ? colorHex : 0xfff7d6,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false
+    });
+    const sp = new THREE.Mesh(sparkGeo, sm);
+    const ang = (i / 8) * Math.PI * 2;
+    sp.userData = {
+      dirX: Math.cos(ang),
+      dirZ: Math.sin(ang),
+      dirY: 0.75 + (i % 3) * 0.35
+    };
+    g.add(sp);
+    sparks.push(sp);
+  }
+  g.visible = false;
+  g.userData = { ring, ringMat, sparks };
+  return g;
+}
+
+/**
+ * 生成高清中国象棋棋盘 Canvas 纹理（楚河汉界 + 九宫斜线）
+ */
+let _chessBoardTex = null;
+function getChessBoardTexture() {
+  if (_chessBoardTex) return _chessBoardTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#e7c688';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#6b4220';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(10, 10, 236, 236);
+
+  const padX = 24, padY = 20;
+  const cols = 8, rows = 9;
+  const dx = (256 - padX * 2) / cols;
+  const dy = (256 - padY * 2) / rows;
+  ctx.lineWidth = 2;
+  // 横线
+  for (let r = 0; r <= rows; r++) {
+    const y = padY + r * dy;
+    ctx.beginPath();
+    ctx.moveTo(padX, y);
+    ctx.lineTo(256 - padX, y);
+    ctx.stroke();
+  }
+  // 竖线（中间楚河汉界断开）
+  for (let col = 0; col <= cols; col++) {
+    const x = padX + col * dx;
+    ctx.beginPath();
+    ctx.moveTo(x, padY);
+    ctx.lineTo(x, padY + 4 * dy);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, padY + 5 * dy);
+    ctx.lineTo(x, padY + 9 * dy);
+    ctx.stroke();
+  }
+  // 左右边竖线贯通
+  ctx.beginPath();
+  ctx.moveTo(padX, padY + 4 * dy);
+  ctx.lineTo(padX, padY + 5 * dy);
+  ctx.moveTo(256 - padX, padY + 4 * dy);
+  ctx.lineTo(256 - padX, padY + 5 * dy);
+  ctx.stroke();
+  // 九宫斜线
+  const drawPalace = (r0) => {
+    ctx.beginPath();
+    ctx.moveTo(padX + 3 * dx, padY + r0 * dy);
+    ctx.lineTo(padX + 5 * dx, padY + (r0 + 2) * dy);
+    ctx.moveTo(padX + 5 * dx, padY + r0 * dy);
+    ctx.lineTo(padX + 3 * dx, padY + (r0 + 2) * dy);
+    ctx.stroke();
+  };
+  drawPalace(0);
+  drawPalace(7);
+  // 楚河 汉界
+  ctx.fillStyle = '#5c3418';
+  ctx.font = 'bold 17px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('楚 河', 82, 128);
+  ctx.fillText('汉 界', 174, 128);
+
+  _chessBoardTex = new THREE.CanvasTexture(c);
+  _chessBoardTex.colorSpace = THREE.SRGBColorSpace;
+  return _chessBoardTex;
+}
+
+/**
+ * 构建大礼堂门口「退休老大爷」（支持坐姿下棋/打牌、站姿背手观棋、手持蒲扇或扇形扑克牌）
+ */
+export function buildElderlyMan({
+  shirtHex = 0xebe8df,
+  pantsHex = 0x2e3947,
+  hatType = 'none', // 'none' | 'straw' | 'cap'
+  seated = false,
+  holdCards = false,
+  holdFan = false,
+  scale = 1.02
+} = {}) {
+  const g = new THREE.Group();
+  const root = new THREE.Group();
+  g.add(root);
+
+  const skinMat = new THREE.MeshLambertMaterial({ color: 0xf0c9a3 });
+  const hairMat = new THREE.MeshLambertMaterial({ color: 0xd8dce0 }); // 花白头发
+  const shirtMat = new THREE.MeshLambertMaterial({ color: shirtHex });
+  const pantsMat = new THREE.MeshLambertMaterial({ color: pantsHex });
+  const shoeMat = new THREE.MeshLambertMaterial({ color: 0x1e2024 });
+
+  // 双腿（坐姿大腿前伸小腿垂下，站姿自然站立）
+  const makeLeg = (sx) => {
+    const legPivot = new THREE.Group();
+    if (seated) {
+      legPivot.position.set(sx * 0.14, 0.50, 0.04);
+      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.42), pantsMat);
+      thigh.position.set(0, 0, 0.18);
+      thigh.castShadow = true;
+      const shin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.14), pantsMat);
+      shin.position.set(0, -0.22, 0.34);
+      shin.castShadow = true;
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.09, 0.22), shoeMat);
+      shoe.position.set(0, -0.45, 0.38);
+      legPivot.add(thigh, shin, shoe);
+    } else {
+      legPivot.position.set(sx * 0.12, 0.78, 0);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.72, 0.15), pantsMat);
+      leg.position.y = -0.36;
+      leg.castShadow = true;
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, 0.23), shoeMat);
+      shoe.position.set(0, -0.73, 0.04);
+      legPivot.add(leg, shoe);
+    }
+    return legPivot;
+  };
+  const legL = makeLeg(-1);
+  const legR = makeLeg(1);
+
+  const hipY = seated ? 0.52 : 0.78;
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.26), shirtMat);
+  torso.position.y = hipY + 0.31;
+  torso.castShadow = true;
+
+  // 头部 + 花白发 / 草帽 / 解放帽
+  const headGroup = new THREE.Group();
+  headGroup.position.y = hipY + 0.68;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 10), skinMat);
+  head.position.y = 0.14;
+  head.castShadow = true;
+  headGroup.add(head);
+
+  if (hatType === 'straw') {
+    const strawMat = new THREE.MeshLambertMaterial({ color: 0xdfb86c });
+    const bandMat = new THREE.MeshLambertMaterial({ color: 0x6b4528 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.04, 14), strawMat);
+    brim.position.y = 0.26;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.14, 12), strawMat);
+    crown.position.y = 0.33;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.22, 0.04, 12), bandMat);
+    band.position.y = 0.29;
+    headGroup.add(brim, crown, band);
+  } else if (hatType === 'cap') {
+    const capMat = new THREE.MeshLambertMaterial({ color: 0x3f4e5c });
+    const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.21, 0.12, 12), capMat);
+    capTop.position.y = 0.26;
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.18), capMat);
+    visor.position.set(0, 0.22, 0.16);
+    headGroup.add(capTop, visor);
+  } else {
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.205, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+    hair.position.y = 0.16;
+    headGroup.add(hair);
+  }
+
+  // 双臂（含手掌、可选扑克牌扇或蒲扇）
+  const makeArm = (sx) => {
+    const armPivot = new THREE.Group();
+    armPivot.position.set(sx * 0.30, hipY + 0.56, 0);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.52, 0.13), shirtMat);
+    upper.position.y = -0.24;
+    upper.castShadow = true;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 6), skinMat);
+    hand.position.y = -0.52;
+    armPivot.add(upper, hand);
+    return armPivot;
+  };
+  const armL = makeArm(-1);
+  const armR = makeArm(1);
+
+  if (holdCards) {
+    // 左手扇形扑克牌
+    const cardMat = new THREE.MeshLambertMaterial({ color: 0xfbf8f0 });
+    const redMat = new THREE.MeshLambertMaterial({ color: 0xc93b2b });
+    for (let k = -1; k <= 1; k++) {
+      const card = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.20, 0.015), k === 0 ? redMat : cardMat);
+      card.position.set(k * 0.055, -0.50, 0.08 + Math.abs(k) * 0.008);
+      card.rotation.z = -k * 0.22;
+      armL.add(card);
+    }
+  }
+  if (holdFan) {
+    // 右手复古大蒲扇
+    const fanHandle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.022, 0.22, 6),
+      new THREE.MeshLambertMaterial({ color: 0x8b6236 })
+    );
+    fanHandle.position.set(0, -0.56, 0.10);
+    fanHandle.rotation.x = Math.PI * 0.35;
+    const fanLeaf = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.20, 0.18, 0.02, 10),
+      new THREE.MeshLambertMaterial({ color: 0xd9be7a })
+    );
+    fanLeaf.rotation.x = Math.PI * 0.5;
+    fanLeaf.position.set(0, -0.62, 0.28);
+    armR.add(fanHandle, fanLeaf);
+  }
+
+  root.add(legL, legR, torso, headGroup, armL, armR);
+  g.scale.setScalar(scale);
+  g.userData = { root, torso, headGroup, armL, armR, legL, legR };
+  return g;
+}
+
+/**
+ * 构建大礼堂门口「中国象棋桌 + 棋盘棋子 + 四方木凳 + 茶缸」
+ */
+export function buildChessTable() {
+  const g = new THREE.Group();
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x825132 });
+  const stoolMat = new THREE.MeshLambertMaterial({ color: 0x9b6841 });
+
+  // 复古四脚木方桌 (1.6m × 1.6m × 高 0.86m)
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.10, 1.62), woodMat);
+  top.position.y = 0.84;
+  top.castShadow = true;
+  top.receiveShadow = true;
+  g.add(top);
+  [[-0.68, -0.68], [0.68, -0.68], [-0.68, 0.68], [0.68, 0.68]].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.82, 0.11), woodMat);
+    leg.position.set(lx, 0.41, lz);
+    leg.castShadow = true;
+    g.add(leg);
+  });
+
+  // 桌面象棋盘
+  const boardMat = new THREE.MeshLambertMaterial({ map: getChessBoardTexture() });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.03, 1.16), boardMat);
+  board.position.set(0, 0.905, 0);
+  g.add(board);
+
+  // 20 枚红黑立体圆木象棋子（残局对弈布局）
+  const redPieceMat = new THREE.MeshLambertMaterial({ color: 0xc43628 });
+  const blkPieceMat = new THREE.MeshLambertMaterial({ color: 0x262a2e });
+  const woodRimMat = new THREE.MeshLambertMaterial({ color: 0xe9cf9b });
+  const pieceGeo = new THREE.CylinderGeometry(0.052, 0.055, 0.028, 10);
+  const redPts = [
+    [-0.36, 0.42], [-0.14, 0.44], [0.02, 0.48], [0.22, 0.40], [0.38, 0.34],
+    [-0.28, 0.22], [0.16, 0.24], [-0.04, 0.14], [0.30, 0.12], [-0.20, 0.06]
+  ];
+  const blkPts = [
+    [-0.34, -0.44], [-0.12, -0.42], [0.04, -0.48], [0.24, -0.38], [0.36, -0.32],
+    [-0.24, -0.20], [0.14, -0.26], [0.00, -0.14], [-0.36, -0.10], [0.26, -0.06]
+  ];
+  const addPiece = (px, pz, mat) => {
+    const p = new THREE.Mesh(pieceGeo, [woodRimMat, mat, woodRimMat]);
+    p.position.set(px, 0.935, pz);
+    g.add(p);
+    return p;
+  };
+  redPts.forEach(([px, pz]) => addPiece(px, pz, redPieceMat));
+  blkPts.forEach(([px, pz]) => addPiece(px, pz, blkPieceMat));
+  const activePiece = addPiece(0.08, 0.02, redPieceMat);
+
+  // 桌角白搪瓷大茶缸
+  const mug = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.07, 0.068, 0.15, 10),
+    new THREE.MeshLambertMaterial({ color: 0xf4f1e6 })
+  );
+  mug.position.set(0.64, 0.96, 0.56);
+  const mugBand = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.072, 0.072, 0.035, 10),
+    new THREE.MeshLambertMaterial({ color: 0xc23c2c })
+  );
+  mugBand.position.set(0.64, 0.97, 0.56);
+  g.add(mug, mugBand);
+
+  // 东西两侧对弈方木凳
+  [-1.22, 1.22].forEach((sx) => {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.54), stoolMat);
+    seat.position.set(sx, 0.48, 0);
+    seat.castShadow = true;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.42), woodMat);
+    base.position.set(sx, 0.22, 0);
+    g.add(seat, base);
+  });
+
+  g.userData = { activePiece };
+  return g;
+}
+
+/**
+ * 构建大礼堂门口「四方打扑克木桌 + 扑克牌堆 + 4 只木凳 + 茶缸」
+ */
+export function buildCardTable() {
+  const g = new THREE.Group();
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x7a4e2f });
+  const clothMat = new THREE.MeshLambertMaterial({ color: 0x3f6e52 }); // 老式墨绿桌面布
+  const stoolMat = new THREE.MeshLambertMaterial({ color: 0x996640 });
+
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.10, 1.70), woodMat);
+  top.position.y = 0.84;
+  top.castShadow = true;
+  top.receiveShadow = true;
+  const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.02, 1.48), clothMat);
+  cloth.position.y = 0.895;
+  g.add(top, cloth);
+
+  [[-0.72, -0.72], [0.72, -0.72], [-0.72, 0.72], [0.72, 0.72]].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.82, 0.11), woodMat);
+    leg.position.set(lx, 0.41, lz);
+    leg.castShadow = true;
+    g.add(leg);
+  });
+
+  // 桌面散落已出扑克牌 + 中心动态飞出的新牌
+  const cardWhite = new THREE.MeshLambertMaterial({ color: 0xfbf8f0 });
+  const cardRed = new THREE.MeshLambertMaterial({ color: 0xd04032 });
+  const cardBack = new THREE.MeshLambertMaterial({ color: 0x355f91 });
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.22), cardBack);
+  deck.position.set(-0.34, 0.94, -0.26);
+  g.add(deck);
+
+  [[-0.08, 0.05, 0.3], [0.10, -0.04, -0.5], [0.02, 0.12, 1.1], [-0.12, -0.10, 0.8]].forEach(([cx, cz, ry], idx) => {
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.015, 0.21), idx % 2 === 0 ? cardWhite : cardRed);
+    c.position.set(cx, 0.915 + idx * 0.005, cz);
+    c.rotation.y = ry;
+    g.add(c);
+  });
+  const flyingCard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.018, 0.22), cardWhite);
+  flyingCard.position.set(0, 0.94, 0);
+  g.add(flyingCard);
+
+  // 两只搪瓷茶缸
+  [[-0.62, 0.60], [0.60, -0.58]].forEach(([mx, mz]) => {
+    const mug = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.068, 0.066, 0.14, 10),
+      new THREE.MeshLambertMaterial({ color: 0xf3efe4 })
+    );
+    mug.position.set(mx, 0.97, mz);
+    g.add(mug);
+  });
+
+  // 东南西北 4 只木凳
+  [[0, -1.26], [0, 1.26], [-1.26, 0], [1.26, 0]].forEach(([sx, sz]) => {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.08, 0.52), stoolMat);
+    seat.position.set(sx, 0.48, sz);
+    seat.castShadow = true;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.44, 0.40), woodMat);
+    base.position.set(sx, 0.22, sz);
+    g.add(seat, base);
+  });
+
+  g.userData = { flyingCard };
+  return g;
+}
