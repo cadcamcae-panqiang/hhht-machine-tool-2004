@@ -1,5 +1,5 @@
-const CACHE_NAME = 'hhht-3d-34a2e08e-d5bb4b8f';
-const CORE_ASSETS = ['./app.34a2e08e.js', './style.d5bb4b8f.css', './data/community.json'];
+const CACHE_NAME = 'hhht-3d-a5c5eb43-d5bb4b8f';
+const CORE_ASSETS = ['./app.a5c5eb43.js', './style.d5bb4b8f.css', './data/community.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -22,7 +22,10 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // 哈希脚本与样式：缓存优先，秒开！
+  // 音频流式 Range 请求直接交由浏览器原生缓存与 CDN 分段传输，避免 SW 拦截 206 Partial Content
+  if (url.pathname.startsWith('/assets/music/')) return;
+
+  // 哈希脚本与样式、底图：缓存优先，秒开！
   if (/^\/(app|style)\.[0-9a-f]{8}\.(js|css)$/.test(url.pathname) || url.pathname.startsWith('/assets/')) {
     e.respondWith(
       caches.match(req).then((cached) => cached || fetch(req).then((res) => {

@@ -5044,6 +5044,8 @@ async function bootstrap() {
   if (loading) loading.style.display = 'none';
 
   animate();
+  // 3D 大院加载完毕后再后台流式自动循环播放口琴音乐（50% 音量，首屏零加载阻塞！）
+  audioCtrl.startAutoPlay();
 }
 
 bootstrap().catch((err) => {
